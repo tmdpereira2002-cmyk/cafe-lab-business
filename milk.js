@@ -149,7 +149,7 @@ const DRAW=[
   <g class="dip">${wand(115,114,[180,4])}</g>
   <g class="ob"><path d="M74 108H88M74 116H88" stroke="var(--ink)" stroke-width="1.2"/><path d="M81 108V116" stroke="var(--crema)" stroke-width="2"/></g>
   ${lbl(10,12,[L("depthA"),L("depthB")],[81,108])}
-  <g class="ob"><circle cx="282" cy="108" r="44" fill="url(#topM)" stroke="#5f656d" stroke-width="3"/><rect x="276" y="152" width="12" height="22" rx="5" fill="#8d939b"/><circle cx="282" cy="108" r="44" fill="none" stroke="#c3c8ce" stroke-width="6" opacity=".6"/><path d="M282 70V146M244 108H320" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3"/><path d="M272 66L282 52L292 66" fill="#8d939b" stroke="#5f656d" stroke-width="2" stroke-linejoin="round"/><path d="M282 56V84" stroke="#4a5058" stroke-width="5" stroke-linecap="round"/><circle class="pulse" cx="282" cy="84" r="6" fill="var(--crema)" stroke="#fff" stroke-width="2"/></g>
+  <g class="ob"><circle cx="282" cy="108" r="44" fill="url(#topM)" stroke="#5f656d" stroke-width="3"/><rect x="276" y="152" width="12" height="22" rx="5" fill="#8d939b"/><circle cx="282" cy="108" r="44" fill="none" stroke="#c3c8ce" stroke-width="6" opacity=".6"/><path d="M282 70V146M244 108H320" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3"/><path d="M272 66L282 52L292 66" fill="#8d939b" stroke="#5f656d" stroke-width="2" stroke-linejoin="round"/><path d="M282 56L268 92" stroke="#4a5058" stroke-width="5" stroke-linecap="round"/><circle class="pulse" cx="268" cy="94" r="6" fill="var(--crema)" stroke="#fff" stroke-width="2"/></g>
   <defs><radialGradient id="topM"><stop offset="0" stop-color="${FOAM}"/><stop offset="1" stop-color="${MILK2}"/></radialGradient></defs>
   
   ${lbl(346,2,[L("threeA"),L("threeB")],[292,58],{right:true})}`),
@@ -169,7 +169,7 @@ const DRAW=[
   <defs><radialGradient id="vM"><stop offset="0" stop-color="${MILK2}"/><stop offset="1" stop-color="${FOAM}"/></radialGradient></defs>
   <g class="spin"><path d="M108 58a46 46 0 0 1 46 46" fill="none" stroke="var(--crema)" stroke-width="3.2" stroke-linecap="round"/><path d="M150 98l4 10 6-9z" fill="var(--crema)"/><path d="M108 150a46 46 0 0 1 -46 -46" fill="none" stroke="var(--crema)" stroke-width="3.2" stroke-linecap="round"/><path d="M66 110l-4 -10 -6 9z" fill="var(--crema)"/></g>
   <g class="spin slow">${[0,1,2,3,4,5,6,7,8,9].map(i=>{const a=i*0.9,r=50-i*3.6;return `<circle class="shrink" style="animation-delay:${-i*0.3}s" cx="${108+Math.cos(a)*r}" cy="${104+Math.sin(a)*r}" r="${4.2-i*0.3}" fill="#fff" stroke="var(--line)" stroke-width=".8"/>`}).join("")}</g>
-  <path d="M168 94L184 104L168 114" fill="#8d939b" stroke="#5f656d" stroke-width="2" stroke-linejoin="round"/><path d="M190 104H140" stroke="#4a5058" stroke-width="5" stroke-linecap="round"/><circle cx="140" cy="104" r="5" fill="#2a2e33"/></g>
+  <path d="M168 94L184 104L168 114" fill="#8d939b" stroke="#5f656d" stroke-width="2" stroke-linejoin="round"/><path d="M190 104L130 86" stroke="#4a5058" stroke-width="5" stroke-linecap="round"/><circle cx="128" cy="85" r="5" fill="#2a2e33"/></g>
   ${jug(250,96,64,70,108,"",{flip:1})}${wand(303,124,[342,60])}
   <g class="ob"><path d="M332 108H344M332 124H344" stroke="var(--ink)" stroke-width="1.2"/><path d="M340 108V124" stroke="var(--crema)" stroke-width="2"/></g>
   ${lbl(346,4,[L("deepA"),L("deepB")],[340,116],{right:true})}
