@@ -1,9 +1,11 @@
 // XSS regression test: every string (and, in a second pass, every number) in the café state is replaced
 // with an HTML payload, then every screen and pop-up is drawn as manager and as barista.
 // Nothing may execute, and the Content-Security-Policy must not report any violation. Runs offline: cloud.js is replaced by a stub, nothing leaves 127.0.0.1.
-// Usage: node tests/xss-fuzz.js   (needs Playwright's Chromium)
+// Usage: node tests/xss-fuzz.js   (E2E_BROWSER=webkit runs it in Safari's engine on an emulated iPhone)
 const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
+const pw = require('playwright');
+const BROWSER = process.env.E2E_BROWSER || 'chromium';
+const { defaultBrowserType, ...PHONE } = pw.devices['iPhone 15'];
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
@@ -56,11 +58,11 @@ function poison(state, numbers) {
 (async () => {
   const srv = await serve();
   const base = `http://127.0.0.1:${srv.address().port}/index.html`;
-  const browser = await chromium.launch();
+  const browser = await pw[BROWSER].launch();
   let failures = 0;
   for (const numbers of [false, true]) for (const kind of ['owner', 'staff']) {
     const uid = kind === 'owner' ? 'ownerUid' : 'staffUid';
-    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const ctx = await browser.newContext({ serviceWorkers: 'block', ...(BROWSER === 'webkit' ? PHONE : {}) });
     await ctx.route('**/*', r => {
       const u = new URL(r.request().url());
       if (u.hostname !== '127.0.0.1') return r.abort();

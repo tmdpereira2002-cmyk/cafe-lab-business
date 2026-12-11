@@ -1,12 +1,15 @@
 // Service-worker check (offline, local only): the app opens offline from the cache, a new release
 // reaches an online phone on the next launch, and a hanging network falls back to the cache in ~3 s.
-// Usage: node tests/sw.js
+// Usage: node tests/sw.js   (E2E_BROWSER=webkit runs it in Safari's engine on an emulated iPhone)
 const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
+const pw = require('playwright');
+const BROWSER = process.env.E2E_BROWSER || 'chromium';
+const { defaultBrowserType, ...PHONE } = pw.devices['iPhone 15'];
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
-let release = 'A', hang = false, swRev = 0;
+let release = 'A', hang = false, swRev = 0, down = false;
 const srv = http.createServer((req, rsp) => {
+  if (down) return req.socket.destroy(); // server unreachable, like a phone without signal
   const u = new URL(req.url, 'http://x');
   let f = path.join(ROOT, decodeURIComponent(u.pathname));
   if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
@@ -22,22 +25,25 @@ const srv = http.createServer((req, rsp) => {
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 srv.listen(0, '127.0.0.1', async () => {
   const base = `http://127.0.0.1:${srv.address().port}/`;
-  const browser = await chromium.launch();
-  const ctx = await browser.newContext();
+  const ctx = await pw[BROWSER].launchPersistentContext('', BROWSER === 'webkit' ? PHONE : {});
   await ctx.route('**/*', r => new URL(r.request().url()).hostname !== '127.0.0.1' ? r.abort() : r.continue());
   const page = await ctx.newPage();
   await page.goto(base);
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForTimeout(1500);
+  ok(!(await page.$('.updBar')), 'no update notice on the first visit');
   await page.reload();
   ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page');
   const rel = () => page.evaluate(() => (document.querySelector('meta[name=release]') || {}).content);
   release = 'B';
   await page.reload();
   ok(await rel() === 'B', 'online: a new release shows on the next launch (got ' + await rel() + ')');
-  await ctx.setOffline(true);
+  // WebKit's offline emulation also blocks the service worker's cache, so there the server goes away instead
+  const offline = on => BROWSER === 'webkit' ? (down = on) : ctx.setOffline(on);
+  await offline(true);
   await page.reload();
   ok(await rel() === 'B' && await page.evaluate(() => typeof VIEWS === 'object' && !!document.querySelector('#view')), 'offline: the app opens from the cache');
-  await ctx.setOffline(false);
+  await offline(false);
   hang = true; release = 'C';
   const t0 = Date.now();
   await page.reload();
@@ -55,5 +61,5 @@ srv.listen(0, '127.0.0.1', async () => {
   swRev++;
   await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
   ok(await page.waitForSelector('.updBar', { timeout: 10000 }).then(() => true, () => false), 'update notice appears when a new version takes over');
-  await browser.close(); srv.close();
+  await ctx.close(); srv.close();
 });

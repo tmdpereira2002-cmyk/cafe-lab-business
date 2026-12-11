@@ -1,7 +1,9 @@
+"use strict";
+// Clickjacking guard: GitHub Pages can't send frame-ancestors, so refuse to run inside another site's frame.
+if(window.top!==window.self){const k=()=>{document.body.textContent="";const a=document.createElement("a");a.href=location.href;a.target="_top";a.rel="noopener";a.textContent="Open Café Lab Business";document.body.append(a)};k();addEventListener("DOMContentLoaded",k);addEventListener("load",k);throw new Error("Café Lab Business does not run inside a frame")}
 /* Café Lab Business: the whole app (views, café data, sync, accounts).
    Loaded as a classic script at the end of <body>, before the deferred cloud.js, milk.js and ui-kit.js run,
    exactly where the inline script used to be, so globals and execution order are unchanged. */
-"use strict";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Links built from data must go through safeUrl: only https: URLs, anything else becomes "".
@@ -1537,7 +1539,10 @@ async function pushWork(){if(!IS_STAFF||!OWN)return;syncState="saving";paintSync
  try{const C=await cloudReady();await C.putWork(JSON.stringify(OWN));syncState="ok"}catch(e){if(e&&e.code==="permission-denied")return lostAccess();syncState=navigator.onLine?"error":"offline"}paintSync()}
 function onCloudErr(code){if(code==="permission-denied"||code==="no-cafe")lostAccess()}
 let localOnlySave=()=>{};
-{const _save=save;localOnlySave=()=>{S.savedAt=Date.now();_save()};save=()=>{if(!ACCOUNT.uid)return;S.savedAt=Date.now();_save();if(IS_OWNER)cloudSave();else if(IS_STAFF)workSave()}}
+// after the first real save, ask the browser to keep this site's data (Safari can clear storage of sites not opened for a while)
+let persistAsked=false;
+function keepData(){if(persistAsked)return;persistAsked=true;try{navigator.storage?.persisted?.().then(p=>{if(!p)navigator.storage.persist?.()}).catch(()=>{})}catch(e){}}
+{const _save=save;localOnlySave=()=>{S.savedAt=Date.now();_save()};save=()=>{if(!ACCOUNT.uid)return;S.savedAt=Date.now();_save();keepData();if(IS_OWNER)cloudSave();else if(IS_STAFF)workSave()}}
 function paintSync(){const el=$("#syncDot");if(!el)return;el.className="syncDot "+syncState;el.title=syncState==="ok"?loginT("Synced with your team","Gesynchroniseerd met je team"):syncState==="offline"?loginT("Offline: changes sync when you're back online","Offline: wijzigingen worden gesynchroniseerd zodra je weer online bent"):syncState==="saving"?loginT("Syncing…","Synchroniseren…"):loginT("Couldn't sync yet; it will try again","Nog niet gesynchroniseerd; het wordt opnieuw geprobeerd")}
 addEventListener("online",()=>{if(!ACCOUNT.uid)return;if(IS_OWNER)cloudSave();else if(IS_STAFF)pushWork()});addEventListener("offline",()=>{syncState="offline";paintSync()});
 async function cloudCheck(){
@@ -1622,13 +1627,21 @@ function wireGear(){const v=id=>($("#"+id)||{}).value||"",checked=n=>[...documen
 Object.keys(VIEWS).forEach(k=>{const f=VIEWS[k];VIEWS[k]=(...a)=>{const r=f(...a);lockMe();return r}});
 go();
 if(!ACCOUNT.uid)showLogin();else cloudCheck();
-if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+/* service worker; when a new version takes over this open page, offer a reload. Not on the first visit:
+   clients.claim() also sets navigator.serviceWorker.controller when the very first service worker installs. */
+if("serviceWorker"in navigator){const hadSW=!!navigator.serviceWorker.controller;let shown=false;
+ navigator.serviceWorker.register("sw.js").catch(()=>{});
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadSW||shown)return;shown=true;
+  const bar=document.createElement("div");bar.className="undoBar updBar";bar.setAttribute("role","status");
+  const t=document.createElement("span");t.textContent=T3("A new version of Café Lab Business is ready.","Er is een nieuwe versie van Café Lab Business.","Há uma nova versão do Café Lab Business.");
+  const b=document.createElement("button");b.type="button";b.textContent=T3("Reload","Vernieuwen","Recarregar");b.addEventListener("click",()=>location.reload());
+  bar.append(t,b);document.body.appendChild(bar)})}
 let deferredInstall=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e});addEventListener("appinstalled",()=>{deferredInstall=null;toast(T("Installed. Find Café Lab Business on your home screen.","Geïnstalleerd. Je vindt Café Lab Business op je beginscherm."))});
 /* Install bar: one clear way to install, or to get to Chrome when this browser can't install. */
 function installBar(o){
   const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;if(standalone)return;
   try{if(localStorage.getItem("cafeLabBusinessInstallHide")==="1")return}catch(e){}
-  const ua=navigator.userAgent,android=/android/i.test(ua),ios=/iphone|ipad|ipod/i.test(ua);
+  const ua=navigator.userAgent,android=/android/i.test(ua),ios=/iphone|ipad|ipod/i.test(ua)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1; // iPadOS says "Mac"
   const intent="intent://"+o.url.replace(/^https:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;end";
   const el=document.createElement("div");el.className="instBar";el.setAttribute("role","region");el.setAttribute("aria-label","Install");el.hidden=true;o.place(el);
   let shown=false;
@@ -1636,7 +1649,7 @@ function installBar(o){
   function paint(){const d=o.getDeferred();let h="";
     if(d)h=`<div class="ibTxt"><b>${o.t("Install","Installeer")} ${o.name}</b><span>${o.t("Adds it to your home screen. Works without internet.","Zet het op je beginscherm. Werkt zonder internet.")}</span></div><button type="button" class="ibGo">${o.t("Install","Installeren")}</button>`;
     else if(android)h=`<div class="ibTxt"><b>${o.t("Install","Installeer")} ${o.name}</b><span>${o.t("No Install button? This page is probably open inside another app. Open it in Chrome, then tap Install here. Already installed? Open it from your home screen.","Geen installeerknop? Deze pagina staat waarschijnlijk open in een andere app. Open hem in Chrome en tik hier op Installeren. Al geïnstalleerd? Open hem vanaf je beginscherm.")}</span></div><a class="ibGo" href="${intent}">${o.t("Open in Chrome","Open in Chrome")}</a>`;
-    else if(ios)h=`<div class="ibTxt"><b>${o.t("Install","Installeer")} ${o.name}</b><span>${o.t("In Safari, tap Share, then Add to Home Screen.","Tik in Safari op Delen en dan op Zet op beginscherm.")}</span></div>`;
+    else if(ios)h=`<div class="ibTxt"><b>${o.t("Install","Installeer")} ${o.name}</b><span>${T3("In Safari, tap Share, then Add to Home Screen. The Home Screen app keeps your data; Safari can clear data from websites you haven't opened for a while.","Tik in Safari op Delen en dan op Zet op beginscherm. De app op je beginscherm bewaart je gegevens; Safari kan gegevens wissen van websites die je een tijd niet hebt geopend.","No Safari, toca em Partilhar e depois em Adicionar ao ecrã principal. A app no ecrã principal guarda os teus dados; o Safari pode apagar dados de sites que não abres há algum tempo.")}</span></div>`;
     else{el.hidden=true;return}
     el.innerHTML=h+`<button type="button" class="ibX" aria-label="${o.t("Close","Sluiten")}">✕</button>`;el.hidden=false;shown=true;
     el.querySelector(".ibX").onclick=close;
