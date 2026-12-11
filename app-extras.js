@@ -1,0 +1,5 @@
+/* Café Lab Business: small helpers that run right after app.js. */
+/* older phones: pop-ups without <dialog> support */
+(function(){if(typeof HTMLDialogElement!=="function"){document.documentElement.classList.add("noDialog");document.querySelectorAll("dialog").forEach(function(d){d.showModal=d.show=function(){d.setAttribute("open","")};d.close=function(){d.removeAttribute("open");d.dispatchEvent(new Event("close"))}})}})();
+/* offline bar */
+(function(){const T2=(en,nl,pt)=>{const l=(typeof S!=="undefined"&&S&&S.lang)||"en";return l==="nl"?nl:l==="pt"?pt:en};let bar=null;const upd=()=>{if(navigator.onLine){if(bar){bar.remove();bar=null}return}if(!bar){bar=document.createElement("div");bar.className="offBar";bar.setAttribute("role","status");document.body.prepend(bar)}bar.textContent=T2("Offline. Everything still works and saves on this device.","Offline. Alles werkt nog en wordt op dit apparaat bewaard.","Sem internet. Tudo continua a funcionar e a guardar neste aparelho.")};addEventListener("online",upd);addEventListener("offline",upd);document.addEventListener("click",()=>setTimeout(upd,0));upd()})();

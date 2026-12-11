@@ -1,6 +1,6 @@
 // XSS regression test: every string (and, in a second pass, every number) in the café state is replaced
 // with an HTML payload, then every screen and pop-up is drawn as manager and as barista.
-// Nothing may execute. Runs offline: cloud.js is replaced by a stub, nothing leaves 127.0.0.1.
+// Nothing may execute, and the Content-Security-Policy must not report any violation. Runs offline: cloud.js is replaced by a stub, nothing leaves 127.0.0.1.
 // Usage: node tests/xss-fuzz.js   (needs Playwright's Chromium)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -23,6 +23,7 @@ function serve() {
 // Stub for window.CLB (the real one talks to Firebase). The café is "owned" by this device.
 function stub({ uid, kind }) {
   window.__hits = []; window.__hit = t => window.__hits.push(String(t));
+  window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
   const me = { uid, email: kind === 'owner' ? 'boss@example.com' : 'ana-abcd@staff.cafelab.invalid', kind, name: kind === 'owner' ? 'boss@example.com' : 'Ana', verified: true };
   const noop = async () => {};
   window.CLB = new Proxy({
@@ -109,6 +110,8 @@ function poison(state, numbers) {
     }
     const hits = await page.evaluate(() => window.__hits);
     const errs = await page.evaluate(() => window.__err || []);
+    const csp = await page.evaluate(() => window.__csp);
+    if (csp.length) { failures++; console.log(`FAIL ${kind}: CSP violations`, [...new Set(csp)].slice(0, 10)); }
     const tag = `${kind}${numbers ? ' (numbers too)' : ''}`;
     if (hits.length) { failures++; console.log(`FAIL ${tag}: script ran from`, [...new Set(hits)].slice(0, 20)); }
     else console.log(`ok   ${tag}: no payload executed`);
