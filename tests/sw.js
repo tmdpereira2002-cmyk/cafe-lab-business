@@ -1,0 +1,59 @@
+// Service-worker check (offline, local only): the app opens offline from the cache, a new release
+// reaches an online phone on the next launch, and a hanging network falls back to the cache in ~3 s.
+// Usage: node tests/sw.js
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+let release = 'A', hang = false, swRev = 0;
+const srv = http.createServer((req, rsp) => {
+  const u = new URL(req.url, 'http://x');
+  let f = path.join(ROOT, decodeURIComponent(u.pathname));
+  if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
+  if (u.pathname.endsWith('/')) f = path.join(f, 'index.html');
+  fs.readFile(f, (e, b) => {
+    if (e) { rsp.writeHead(404); return rsp.end(); }
+    if (f.endsWith('sw.js')) b = Buffer.from(b.toString().replace(/const VERSION="([^"]+)"/, `const VERSION="$1-${swRev}"`));
+    if (f.endsWith('index.html')) b = Buffer.from(b.toString().replace('<title>', `<meta name="release" content="${release}"><title>`));
+    const send = () => { rsp.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); rsp.end(b); };
+    if (hang && f.endsWith('index.html')) setTimeout(send, 8000); else send();
+  });
+});
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+srv.listen(0, '127.0.0.1', async () => {
+  const base = `http://127.0.0.1:${srv.address().port}/`;
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext();
+  await ctx.route('**/*', r => new URL(r.request().url()).hostname !== '127.0.0.1' ? r.abort() : r.continue());
+  const page = await ctx.newPage();
+  await page.goto(base);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page');
+  const rel = () => page.evaluate(() => (document.querySelector('meta[name=release]') || {}).content);
+  release = 'B';
+  await page.reload();
+  ok(await rel() === 'B', 'online: a new release shows on the next launch (got ' + await rel() + ')');
+  await ctx.setOffline(true);
+  await page.reload();
+  ok(await rel() === 'B' && await page.evaluate(() => typeof VIEWS === 'object' && !!document.querySelector('#view')), 'offline: the app opens from the cache');
+  await ctx.setOffline(false);
+  hang = true; release = 'C';
+  const t0 = Date.now();
+  await page.reload();
+  const dt = Date.now() - t0;
+  ok(await rel() === 'B' && dt < 6500, `hanging network: cached copy after ${dt} ms`);
+  hang = false;
+  await new Promise(r => setTimeout(r, 6000)); // let the late answer land in the cache
+  await page.reload();
+  ok(await rel() === 'C', 'after the hang: the new release is served');
+  // other pages are cached under their own address, never as the app
+  await page.goto(base + 'manifest.webmanifest');
+  await page.goto(base);
+  ok(await page.evaluate(() => typeof VIEWS === 'object'), 'app still opens after visiting another file');
+  // a new service worker taking over an open page shows the reload notice
+  swRev++;
+  await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
+  ok(await page.waitForSelector('.updBar', { timeout: 10000 }).then(() => true, () => false), 'update notice appears when a new version takes over');
+  await browser.close(); srv.close();
+});
