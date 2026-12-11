@@ -1,50 +1,132 @@
 rules_version = '2';
+// Shared by Café Lab (home app) and Café Lab Business: same Firebase project, same file in both repos.
+// Keep the two copies identical. Every change needs the rules tests (Business: npm test).
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'password';
     }
-    // Café Lab (home app): name-only profiles shared between friends.
-    match /profiles/{id} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-        && id.matches('^[a-z0-9-]{1,40}$')
-        && request.resource.data.name is string;
-      allow delete: if false;
+    // Café Lab (home app): each account owns exactly one document, users/{uid}.
+    function isAccount() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider in ['password', 'apple.com'];
     }
-    // Café Lab Business: one document per café. The manager (email login) owns it;
-    // the team login is a member. Only the manager can change who is a member.
+    match /users/{uid} {
+      allow get, delete: if isAccount() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if isAccount() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v', 'name', 'updatedAt', 'json'])
+        && request.resource.data.v is int
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 40
+        && request.resource.data.json is string && request.resource.data.json.size() <= 700000;
+    }
+    // Old name-only profiles (before December 2026): closed. Delete the collection once users have moved.
+    match /profiles/{id} {
+      allow read, write: if false;
+    }
+
+    // ---------- Café Lab Business ----------
+    // bizCafes/{ownerUid}: one document per manager. Only the manager changes it. Members (the manager,
+    // each staff login, and during the move an old shared team login) may read it. A staff login may
+    // only take itself out (members and its own staff entry). Staff work goes in work/{uid}.
+    function cafeKeys() {
+      return ['owner', 'members', 'staff', 'code', 'data', 'json', 'by', 'updatedAt', 'v', 'serverAt', 'createdAt', 'team'];
+    }
+    function cafeFieldsOk(c) {
+      return c.keys().hasOnly(cafeKeys())
+        && c.owner is string
+        && c.members is list && c.members.size() <= 32 && c.owner in c.members
+        && c.get('staff', {}) is map
+        && (!('code' in c) || (c.code is string && c.code.matches('^[a-z0-9]{4,8}$')))
+        && (!('data' in c) || (c.data is string && c.data.size() <= 900000))
+        && (!('by' in c) || (c.by is string && c.by.size() <= 40))
+        && (!('updatedAt' in c) || c.updatedAt is int)
+        && (!('v' in c) || c.v is int)
+        && (!('createdAt' in c) || c.createdAt is int)
+        && (!('serverAt' in c) || c.serverAt is timestamp);
+    }
+    function staffEntryOk(e) {
+      return e is map && e.keys().hasOnly(['u', 'n', 'at'])
+        && e.u is string && e.u.size() > 0 && e.u.size() <= 40
+        && e.n is string && e.n.size() > 0 && e.n.size() <= 40
+        && e.at is int;
+    }
+    // At most 30 staff logins. A write adds (or changes) at most one entry: the one for the login it
+    // also appends to members, and that entry must be well formed. Removing entries is always fine.
+    function staffChangeOk(before, after, members) {
+      let d = after.diff(before);
+      let last = members[members.size() - 1];
+      return after.size() <= 30
+        && (d.addedKeys().union(d.changedKeys()).size() == 0
+            || (d.addedKeys().union(d.changedKeys()).hasOnly([last]) && staffEntryOk(after[last])));
+    }
+    // fields from older versions (shared team login, very old data format): keep as is, or remove
+    function keptOrDropped(k) {
+      return !(k in request.resource.data) || (k in resource.data && request.resource.data[k] == resource.data[k]);
+    }
     match /bizCafes/{cafe} {
-      allow read: if signedIn()
+      allow get: if signedIn()
         && ((resource == null && cafe == request.auth.uid)
             || (resource != null && request.auth.uid in resource.data.members));
+      allow list: if false;
+      // a new café needs a manager whose e-mail address is confirmed
       allow create: if signedIn() && cafe == request.auth.uid
+        && request.auth.token.email_verified == true
+        && cafeFieldsOk(request.resource.data)
+        && !('team' in request.resource.data) && !('json' in request.resource.data)
         && request.resource.data.owner == request.auth.uid
-        && request.resource.data.members == [request.auth.uid];
-      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.get('staff', {}).size() == 0;
+      // the manager
+      allow update: if signedIn() && request.auth.uid == resource.data.owner
         && request.resource.data.owner == resource.data.owner
-        && (request.auth.uid == resource.data.owner
-            || (request.resource.data.members == resource.data.members
-                && request.resource.data.team == resource.data.team));
+        && cafeFieldsOk(request.resource.data)
+        && staffChangeOk(resource.data.get('staff', {}), request.resource.data.get('staff', {}), request.resource.data.members)
+        && request.resource.data.members.toSet().difference(resource.data.members.toSet())
+             .hasOnly(request.resource.data.get('staff', {}).keys())
+        && keptOrDropped('team') && keptOrDropped('json');
+      // a staff login (or the old team login) leaving the café: removes only itself
+      allow update: if signedIn() && request.auth.uid != resource.data.owner
+        && request.auth.uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'staff'])
+        && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])
+        && request.resource.data.get('staff', {}).diff(resource.data.get('staff', {})).affectedKeys()
+             .hasOnly([request.auth.uid])
+        && !(request.auth.uid in request.resource.data.get('staff', {}));
       allow delete: if signedIn() && request.auth.uid == resource.data.owner;
-      // Each staff login's own work log: only that login writes it, everyone in the café reads it.
+
+      // Each staff login's own work log (shots, cleaning ticks, passed tests): only that login
+      // writes it, while it is on the staff list; everyone in the café reads it.
       match /work/{uid} {
-        allow read: if signedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/bizCafes/$(cafe)).data.members;
+        function cafeDoc() {
+          return get(/databases/$(database)/documents/bizCafes/$(cafe)).data;
+        }
+        allow get, list: if signedIn() && request.auth.uid in cafeDoc().members;
         allow create, update: if signedIn() && request.auth.uid == uid
-          && uid in get(/databases/$(database)/documents/bizCafes/$(cafe)).data.members
-          && uid in get(/databases/$(database)/documents/bizCafes/$(cafe)).data.staff;
+          && uid in cafeDoc().members && uid in cafeDoc().get('staff', {})
+          && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'v'])
+          && request.resource.data.data is string && request.resource.data.data.size() <= 200000
+          && request.resource.data.updatedAt is int
+          && request.resource.data.v is int;
         allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == cafe);
       }
     }
-    // Which café a login belongs to. Each login can only read and write its own.
+    // Which café a login belongs to. Each login reads and writes only its own.
     match /bizUsers/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow get, delete: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['cafe', 'kind'])
+        && request.resource.data.cafe is string
+        && request.resource.data.cafe.size() > 0 && request.resource.data.cafe.size() <= 128
+        && request.resource.data.kind in ['owner', 'staff', 'team']
+        && (request.resource.data.kind != 'owner' || request.resource.data.cafe == uid);
     }
-    // Earlier test version, kept so nothing breaks.
+    // An early test version: closed. Delete the collection in the console.
     match /bizAccounts/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read, write: if false;
     }
   }
 }
