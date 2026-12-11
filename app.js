@@ -13,7 +13,7 @@ const num=v=>parseFloat(String(v??"").replace(",","."));
 
 /* ---------- storage (this device only until café accounts sync) ---------- */
 const KEY=(()=>{try{const u=localStorage.getItem("clbActive");return u?"cafeWork:"+u:"cafeWork:guest"}catch(e){return "cafeWork:guest"}})();
-const DEF={role:"boss",section:null,pin:"",machine:"lm-linea-pb",grinder:"mk-e65s",cafe:"",staff:[],signoff:{},menu:null,clean:{},costs:{},plan:{},lang:null};
+const DEF={role:"boss",section:null,machine:"lm-linea-pb",grinder:"mk-e65s",cafe:"",staff:[],signoff:{},menu:null,clean:{},costs:{},plan:{},lang:null};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){S={...DEF}}
 if(!S.lang)S.lang=(()=>{try{for(const l of (navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""])){const c=String(l).slice(0,2).toLowerCase();if(c==="nl"||c==="pt"||c==="en")return c}}catch(e){}return "en"})();
 let save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -384,13 +384,13 @@ if((S.menuVer||1)<2){const old=["espresso","americano","cortado","flatwhite","ca
 const ICO={day:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 11l2 2 4-4M8.5 16.5h7"/>',today:'<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',team:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.3c2.8.3 5 2.6 5 5.7"/>',menu:'<path d="M5 9h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M9 3c-1 1.2 1 2 0 3.5M13 3c-1 1.2 1 2 0 3.5"/>',cafe:'<path d="M3 10h18l-2-5H5z"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',learn:'<path d="M3 6c3-1.5 6-1.5 9 0 3-1.5 6-1.5 9 0v13c-3-1.5-6-1.5-9 0-3-1.5-6-1.5-9 0z"/><path d="M12 6v13"/>',path:'<path d="M12 3l8 4-8 4-8-4z"/><path d="M6 9v5c0 2 3 3.5 6 3.5s6-1.5 6-3.5V9"/>',bar:'<rect x="5" y="4" width="14" height="10" rx="2"/><path d="M9 14v3h6v-3M8 20h8"/>'};
 const GROUPS={
  boss:[["today",B("Today","Vandaag"),["today"]],["team",B("Team","Team"),["staff"]],["menu",B("Menu","Menu"),["recipes","cost","order","breakeven"]],["cafe",B("Café","Café"),["setup","dial","filter","routine","gear"]],["learn",B("Learn","Leren"),["tools","know"]]],
- trainee:[["day",B3("Today","Vandaag","Hoje"),["routine"]],["path",B("Training","Training"),["path"]],["menu",B("Drinks","Drankjes"),["recipes"]],["bar",B("Bar","Bar"),["dial","machine","grinder","filter"]],["learn",B("Learn","Leren"),["tools","know","gear"]]]
+ trainee:[["day",B3("Today","Vandaag","Hoje"),["routine"]],["path",B("Training","Training"),["path"]],["menu",B("Drinks","Drankjes"),["recipes"]],["bar",B("Bar","Bar"),["dial","machine","grinder","filter"]],["learn",B("Learn","Leren"),["tools","know","gear","account"]]]
 };
 const groupOf=k=>GROUPS[S.role].find(g=>g[2].includes(k))||GROUPS[S.role][0];
 function openSec(k){S.section=k;go()}
 const MENUS={
  boss:[["today",B("Today","Vandaag")],["setup",B("Café setup","Café-instellingen")],["dial",B3("Dial-in","Instellen","Afinação")],["filter",B3("Filter coffee","Filterkoffie","Café de filtro")],["staff",B("Staff training","Training personeel")],["recipes",B("House drinks","Huisdrankjes")],["cost",B("Cost & margin","Kosten & marge")],["order",B("Order planner","Bestelplanner")],["breakeven",B("Break-even","Break-even")],["routine",B("Cleaning & routines","Schoonmaak & routines")],["tools",B("Calculators","Rekenhulpen")],["know",B("Coffee knowledge","Koffiekennis")],["gear",B("Equipment guide","Apparatuurgids")]],
- trainee:[["routine",B("Daily routines","Dagelijkse routines")],["path",B("My training","Mijn training")],["recipes",B("House drinks","Huisdrankjes")],["machine",B("Our machine","Onze machine")],["dial",B3("Dial-in","Instellen","Afinação")],["grinder",B("Our grinder","Onze molen")],["filter",B3("Our filter","Onze filter","O nosso filtro")],["tools",B("Calculators","Rekenhulpen")],["know",B("Coffee knowledge","Koffiekennis")],["gear",B("Equipment guide","Apparatuurgids")]]
+ trainee:[["routine",B("Daily routines","Dagelijkse routines")],["path",B("My training","Mijn training")],["recipes",B("House drinks","Huisdrankjes")],["machine",B("Our machine","Onze machine")],["dial",B3("Dial-in","Instellen","Afinação")],["grinder",B("Our grinder","Onze molen")],["filter",B3("Our filter","Onze filter","O nosso filtro")],["tools",B("Calculators","Rekenhulpen")],["know",B("Coffee knowledge","Koffiekennis")],["gear",B("Equipment guide","Apparatuurgids")],["account",B3("Account","Account","Conta")]]
 };
 function renderMenu(){
   REQ=reqFor(S.filter);
@@ -405,14 +405,13 @@ function renderMenu(){
   {const mn=$("#menu"),cb=mn.querySelector("[aria-current=true]");if(cb){const r=cb.offsetLeft+cb.offsetWidth/2-mn.clientWidth/2;mn.scrollLeft=Math.max(0,r)}}
   $("#bnav").innerHTML=GROUPS[S.role].map(([g,l,secs])=>`<button type="button" data-grp="${g}" aria-current="${g===grp[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[g]}</svg><span>${L(l)}</span>${g==="day"&&g!==grp[0]&&rLeft()?`<b class="nBadge">${rLeft()}</b>`:""}</button>`).join("");
 }
-function lockView(){V(`<div class="panel"><h2>${T("Manager PIN","Manager-pincode")}</h2><p class="hint">${T("Enter the PIN to open the boss menu.","Voer de pincode in om het menu van de baas te openen.")}</p><div class="row"><input id="pinIn" inputmode="numeric" style="flex:1;min-width:120px"><button class="btn" id="pinGo" type="button">${T("Open","Openen")}</button></div><p class="hint badT" id="pinErr" hidden>${T("Wrong PIN. Try again.","Verkeerde pincode. Probeer het opnieuw.")}</p></div>`);$("#pinGo").onclick=()=>{if($("#pinIn").value===S.pin){try{if(ACCOUNT.uid)localStorage.setItem("clbBossOK:"+ACCOUNT.uid,"1")}catch(e){}S.role="boss";S.section=null;go()}else $("#pinErr").hidden=false}}
 function go(){setTimeout(maybeTour,0);renderMenu();if(S.section){S.lastSec=S.lastSec||{};S.lastSec[S.role+":"+groupOf(S.section)[0]]=S.section}save();(VIEWS[S.section]||VIEWS.setup)();window.scrollTo(0,0)}
 document.addEventListener("click",e=>{
   if(e.target.closest("#langBtn")){const m=$("#langMenu");m.hidden=!m.hidden;$("#langBtn").setAttribute("aria-expanded",String(!m.hidden));return}
   const lb=e.target.closest("[data-lang]");if(lb){S.lang=lb.dataset.lang;$("#langMenu").hidden=true;$("#langBtn").setAttribute("aria-expanded","false");go();return}
   if($("#langMenu")&&!e.target.closest("#langMenu"))$("#langMenu").hidden=true;
   const r=e.target.closest("[data-role]");
-  if(r){if(r.dataset.role==="boss"&&S.pin&&S.role!=="boss"){lockView();return}S.role=r.dataset.role;S.section=null;go();return}
+  if(r){if(ACCOUNT.uid&&!IS_OWNER)return;S.role=r.dataset.role;S.section=null;go();return}
   const gb=e.target.closest("[data-grp]");if(gb){const g=GROUPS[S.role].find(x=>x[0]===gb.dataset.grp);if(g){const last=(S.lastSec||{})[S.role+":"+g[0]];S.section=g[2].includes(last)?last:g[2][0];go()}return}
   const s=e.target.closest("[data-sec]");if(s){S.section=s.dataset.sec;go()}
 });
@@ -440,8 +439,7 @@ VIEWS.setup=()=>{V(`<div class="panel"><h2>${T("Café setup","Café-instellingen
  <label class="field"><span>${T("Espresso machine","Espressomachine")}</span><select id="cMach" data-picker>${opt(allM(),S.machine)}</select><span class="eqMini" id="cMachArt"></span></label>
  <label class="field"><span>${T("Espresso grinder","Espressomolen")}</span><select id="cGrind" data-picker>${opt(allG(),S.grinder)}</select><span class="eqMini" id="cGrindArt"></span></label>
  <label class="field"><span>${T3("Tamper","Tamper","Calcador")}</span><select id="cTamp">${TAMPERS.map(t=>`<option value="${t.id}"${t.id===tampOf().id?" selected":""}>${L(t.name)}</option>`).join("")}</select></label>
- <label class="field"><span>${T("Manager PIN (optional)","Manager-pincode (optioneel)")}</span><input id="cPin" inputmode="numeric" maxlength="6" value="${esc(S.pin)}" placeholder="${T("none","geen")}"></label></div>
- <p class="note">${T("The PIN stops a trainee opening the boss menu on a shared tablet. Your account password protects your café data.","De pincode houdt een trainee uit het menu van de baas op een gedeelde tablet. Je accountwachtwoord beschermt de gegevens van je café.")}</p>
+ </div>
  <button class="btn" id="cSave" type="button">${T("Save setup","Instellingen opslaan")}</button></div>
  <div class="panel" id="cSum"></div>
  <div class="panel" id="coffeePanel"></div>
@@ -469,7 +467,7 @@ VIEWS.setup=()=>{V(`<div class="panel"><h2>${T("Café setup","Café-instellingen
  const sum=()=>{const m=mach(),g=grind();$("#cSum").innerHTML=`<h3>${esc(S.cafe||T("Your café","Jouw café"))}</h3><p><b>${esc(m.brand+" "+m.name)}</b> · ${mtype(m)} · ${esc(m.groups)} ${T("groups","groepen")}<br><small class="hint">${esc(L(m.note))}</small></p><div>${m.feat.map(f=>`<span class="tag on">${L((FUNCS[f]||[])[0])}</span>`).join("")}</div><p style="margin-top:10px"><b>${esc(g.brand+" "+g.name)}</b> · ${esc(burr(g.burr))} · ${L(ADJ[g.adj])}<br><small class="hint">${esc(L(g.note))}</small></p>`};
  sum();
  const eqMiniUpd=()=>{const m=allM().find(x=>x.id===$("#cMach")?.value),g=allG().find(x=>x.id===$("#cGrind")?.value);if($("#cMachArt")&&m)$("#cMachArt").innerHTML=mArt(m)+`<span>${mShape(m)}</span>`;if($("#cGrindArt")&&g)$("#cGrindArt").innerHTML=gArt(g)+`<span>${gShape(g)}</span>`};eqMiniUpd();["#cMach","#cGrind"].forEach(q=>$(q)&&$(q).addEventListener("change",eqMiniUpd));
- $("#cSave").onclick=()=>{S.cafe=$("#cName").value.trim();S.machine=$("#cMach").value;S.grinder=$("#cGrind").value;S.tamper={...(S.tamper||{kg:20}),model:$("#cTamp").value};S.pin=$("#cPin").value.trim();try{if(ACCOUNT.uid&&S.pin)localStorage.setItem("clbBossOK:"+ACCOUNT.uid,"1")}catch(e){}save();sum();toast(T("Saved","Opgeslagen"))};
+ $("#cSave").onclick=()=>{S.cafe=$("#cName").value.trim();S.machine=$("#cMach").value;S.grinder=$("#cGrind").value;S.tamper={...(S.tamper||{kg:20}),model:$("#cTamp").value};save();sum();toast(T("Saved","Opgeslagen"))};
 };
 
 VIEWS.filter=()=>{const fl=S.filter||{},br=FILTER_GEAR.find(x=>x.id===fl.brewer)||FILTER_GEAR[0],gr=FILTER_GRINDERS.find(x=>x.id===fl.grinder)||FILTER_GRINDERS[1],boss=S.role==="boss",batch=br.type==="batch";
@@ -659,7 +657,7 @@ VIEWS.dial=()=>{S.dial=S.dial||{log:[]};const full=S.role==="boss"&&S.dialMode==
   if(![x.dose,x.yield,x.time].every(n=>isFinite(n)&&n>0)||taste==null){$("#dOut").innerHTML=`<p class="badT">${T3("Fill in dose, yield and time, and pick how it tastes.","Vul dosis, opbrengst en tijd in, en kies hoe hij smaakt.","Preenche dose, rendimento e tempo, e escolhe o sabor.")}</p>`;return}
   if(!boss&&!(S.me&&S.staff.includes(S.me))&&S.staff.length){$("#dOut").innerHTML=`<p class="badT">${T3("Choose your name first, so the boss knows who dialled in.","Kies eerst je naam, zodat de baas weet wie heeft ingesteld.","Escolhe primeiro o teu nome, para o patrão saber quem afinou.")}</p>`;return}
   if($("#dTamp"))x.tamper=num($("#dTamp").value);const a=dialAdviceDaily(x),now=new Date();S.dial.log=(S.dial.log||[]).filter(e=>e.day>=dayKey(now.getTime()-60*864e5));
-  S.dial.log.push({...x,mode:"daily",at:now.toISOString(),day:dayKey(now),by:boss?T3("manager","manager","gerente"):S.me||"",ok:a.ok});S.dial.lastGrind=x.grind;if(isFinite(x.tamper)&&x.tamper>0)S.tamper={...(S.tamper||{}),kg:x.tamper};save();
+  S.dial.log.push({...x,mode:"daily",at:now.toISOString(),day:dayKey(now),by:boss?T3("manager","manager","gerente"):S.me||"",ok:a.ok,...(IS_STAFF?{u:ACCOUNT.uid}:{})});S.dial.lastGrind=x.grind;if(isFinite(x.tamper)&&x.tamper>0)S.tamper={...(S.tamper||{}),kg:x.tamper};save();
   if(a.ok)toast(T3("Espresso ready for service ✓","Espresso klaar voor service ✓","Espresso pronto para o serviço ✓"));
   VIEWS.dial();$("#dOut").innerHTML=`<div class="dialAdv ${a.ok?"good":""}"><h3>${a.ok?"✓ "+T3("Ready for service","Klaar voor service","Pronto para o serviço"):T3("Next shot","Volgende shot","Próxima extração")}</h3><ol>${a.out.map(t=>`<li>${t}</li>`).join("")}</ol>${a.ok?"":`<p class="hint">${T3("Change one thing, then log the next shot.","Verander één ding en log dan de volgende shot.","Muda uma coisa e regista a extração seguinte.")}</p>`}</div>`;$("#dOut").scrollIntoView({block:"center"})}};
 // ---------- short, skippable tour of where things are (once per phone for each view) ----------
@@ -722,7 +720,7 @@ VIEWS.staff=()=>{
  $("#sAdd").onclick=()=>{const n=$("#sName").value.trim();if(n&&!S.staff.includes(n)){S.staff.push(n);save();VIEWS.staff()}};
  $("#view").oninput=e=>{const a=e.target.dataset;if(a.bonus!=null){const v=num(e.target.value);S.bonus=S.bonus||{};S.bonus[a.bonus]=isFinite(v)&&v>0?v:0;save()}};
  $("#view").onchange=e=>{const a=e.target.dataset;if(a.bonus!=null)return;
-  if(!a.sign)return;const[n,k]=a.sign.split("|");(S.signoff[n]=S.signoff[n]||{})[k]=e.target.checked?"ok":"";save();VIEWS.staff()};
+  if(!a.sign)return;const[n,k]=a.sign.split("|");(S.signoff[n]=S.signoff[n]||{})[k]=e.target.checked?"ok":"";S.signAt=S.signAt||{};(S.signAt[n]=S.signAt[n]||{})[k]=Date.now();save();VIEWS.staff()};
  $("#view").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>twice(b,()=>{S.staff.splice(b.dataset.del,1);save();VIEWS.staff()}));
 };
 
@@ -1062,7 +1060,7 @@ VIEWS.routine=()=>{
  v.onchange=e=>{const t=e.target;
   if(t.id==="rWho"){S.me=t.value;save();return}
   if(t.dataset.c){const sec=lists[+t.dataset.ls];const st=sec.weekly?S.cleanW:S.clean;
-   if(t.checked){const n=new Date();st[t.dataset.c]={t:`${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`,by:boss?"":(S.me&&S.staff.includes(S.me)?S.me:""),at:Date.now()}}else st[t.dataset.c]={off:true,at:Date.now()};
+   if(t.checked){const n=new Date();st[t.dataset.c]={t:`${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`,by:boss?"":(S.me&&S.staff.includes(S.me)?S.me:""),at:Date.now(),...(IS_STAFF?{u:ACCOUNT.uid}:{})}}else st[t.dataset.c]={off:true,at:Date.now(),...(IS_STAFF?{u:ACCOUNT.uid}:{})};
    const d=sec.items.every(it=>rDone(sec,it));if(d&&t.checked){rOpen[S.role+sec.id]=false;toast(T3("List done. Nice work!","Lijst klaar. Goed gedaan!","Lista feita. Bom trabalho!"))}rr()}};
  v.oninput=e=>{const a=e.target.dataset;if(a.sname!=null){lists[a.sname].name=e.target.value;save()}if(a.item){const[si,ii]=ix(a.item);lists[si].items[ii].t=e.target.value;save()}};
  const addItem=si=>{const inp=v.querySelector(`[data-new="${si}"]`),t=inp.value.trim();if(!t)return;lists[si].items.push({id:uid(),t});rOpen[S.role+lists[si].id]=true;rr();const n=$(`[data-new="${si}"]`);n&&n.focus()};
@@ -1266,7 +1264,7 @@ VIEWS.know=()=>{
 /* ---------- several cafés under one owner ----------
    Each café keeps its own copy of the fields below. The open café's copy lives directly on S
    (so every screen keeps working unchanged); switching swaps it with the stored copy. */
-const PER_CAFE=["cafe","machine","grinder","coffee","staff","signoff","quiz","menu","menuVer","opts","routines","routinesVer","filter","cleanW","milkSeen","dial","tamper","clean","costs","plan","me","bonus"];
+const PER_CAFE=["cafe","machine","grinder","coffee","staff","signoff","quiz","menu","menuVer","opts","routines","routinesVer","filter","cleanW","milkSeen","dial","tamper","clean","costs","plan","me","bonus","signAt"];
 function stashCafe(){if(!S.cafes)return;const c={};PER_CAFE.forEach(k=>{if(S[k]!==undefined)c[k]=S[k]});S.cafes[S.cur]=JSON.parse(JSON.stringify(c))}
 function ensureCafeDefaults(){
  if(!S.machine)S.machine="lm-linea-pb";if(!S.grinder)S.grinder="mk-e65s";if(S.cafe==null)S.cafe="";
@@ -1311,12 +1309,28 @@ function wireCafes(){
    S.cafes[id]=c;loadCafe(id);save();go();toast(T("Café added: ","Café toegevoegd: ")+name)};
  const del=$("#delCafe");if(del)del.onclick=()=>twice(del,()=>{const gone=S.cur;delete S.cafes[gone];S.cur=Object.keys(S.cafes)[0];const c=JSON.parse(JSON.stringify(S.cafes[S.cur]));PER_CAFE.forEach(k=>{S[k]=c[k]});ensureCafeDefaults();save();go()});
 }
-{const _setup=VIEWS.setup;VIEWS.setup=()=>{_setup();$("#view").insertAdjacentHTML("afterbegin",(ACCOUNT.uid?accountPanel():"")+cafesPanel());$("#view").insertAdjacentHTML("beforeend",customGearPanel());wireCafes();wireGear();const so=$("#signOut");if(so)so.onclick=()=>twice(so,signOutAccount);const tm=$("#tlMake");if(tm)tm.onclick=makeTeamLogin;stagger($("#view"));
+{const _setup=VIEWS.setup;VIEWS.setup=()=>{_setup();$("#view").insertAdjacentHTML("afterbegin",(ACCOUNT.uid?accountPanel():"")+cafesPanel());$("#view").insertAdjacentHTML("beforeend",customGearPanel());wireCafes();wireGear();wireAccount();stagger($("#view"));
   const b=$("#cSave");if(b){const o=b.onclick;b.onclick=e=>{o&&o(e);renderCafeBar();const cp=$("#cafesPanel");if(cp){cp.outerHTML=cafesPanel();wireCafes()}}}}}
 
-/* ---------- accounts: each café owner signs in and only ever sees their own data ---------- */
+/* ---------- accounts ----------
+   A manager signs in with their e-mail and owns the café. Every barista gets their own login from the
+   manager (username "name-cafécode"); removing it cuts that person off on every phone at once.
+   Only the manager changes the café itself. A barista's own work (logged shots, cleaning ticks,
+   passed tests) goes into their personal work log, which every phone lays over the café, and the
+   manager's phone saves into the café for good. Old shared team logins can still sign in, read-only,
+   until the manager removes them. */
 const ACCOUNT=(()=>{try{return {uid:localStorage.getItem("clbActive")||"",user:localStorage.getItem("clbUser")||"",kind:localStorage.getItem("clbKind")||"owner"}}catch(e){return {uid:"",user:"",kind:"owner"}}})();
+const IS_OWNER=ACCOUNT.kind==="owner",IS_STAFF=ACCOUNT.kind==="staff",IS_TEAM=ACCOUNT.kind==="team";
 const loginT=(en,nl)=>{const l=(S&&S.lang)||"en";return l==="nl"?nl:l==="pt"?(PT[en]??en):en};
+// the café's staff list, code and old team login, kept on the phone for offline use
+let META=(()=>{try{return JSON.parse(localStorage.getItem("clbMeta:"+ACCOUNT.uid)||"null")}catch(e){return null}})()||{staff:{},code:"",team:null};
+function keepMeta(m){if(!m)return;META={staff:m.staff&&typeof m.staff==="object"?m.staff:{},code:typeof m.code==="string"?m.code:"",team:m.team||null};try{localStorage.setItem("clbMeta:"+ACCOUNT.uid,JSON.stringify(META))}catch(e){}}
+// a barista's name always comes from the manager's staff list
+const myName=()=>{const s=(META.staff||{})[ACCOUNT.uid];return s&&typeof s.n==="string"&&s.n.trim()?s.n.trim().slice(0,40):ACCOUNT.user};
+// the manager PIN is gone: the boss menu is simply not there for barista logins
+try{delete S.pin;Object.keys(localStorage).forEach(k=>{if(k.startsWith("clbBossOK:"))localStorage.removeItem(k)})}catch(e){}
+if(ACCOUNT.uid&&!IS_OWNER){S.role="trainee";const rb=$("#roleBoss");if(rb&&rb.parentElement)rb.parentElement.hidden=true;
+ if(IS_STAFF){S.me=myName();if(Array.isArray(S.staff)&&!S.staff.includes(S.me))S.staff.push(S.me)}}
 function authMsg(e){const c=(e&&e.code)||"";
  if(c.includes("email-already-in-use"))return loginT("That email or username is already in use. Sign in instead, or pick another one.","Dat e-mailadres of die gebruikersnaam is al in gebruik. Log in, of kies een andere.");
  if(c.includes("invalid-credential")||c.includes("wrong-password")||c.includes("user-not-found"))return loginT("Wrong email, username or password.","Verkeerd e-mailadres, gebruikersnaam of wachtwoord.");
@@ -1325,64 +1339,98 @@ function authMsg(e){const c=(e&&e.code)||"";
  if(c.includes("operation-not-allowed"))return loginT("Accounts aren't switched on yet. The app owner has to enable sign-in in Firebase.","Accounts staan nog niet aan. De eigenaar van de app moet inloggen aanzetten in Firebase.");
  if(c.includes("network-request-failed")||c.includes("offline")||c.includes("unavailable"))return loginT("No internet connection. Connect once to sign in; after that the app also works offline.","Geen internetverbinding. Maak één keer verbinding om in te loggen; daarna werkt de app ook offline.");
  if(c.includes("too-many-requests"))return loginT("Too many tries. Wait a few minutes and try again.","Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.");
- if(c.includes("replaced")||c.includes("no-cafe")||c.includes("permission"))return loginT("This team login no longer works. Ask your manager for the new one.","Deze teamlogin werkt niet meer. Vraag je manager om de nieuwe.");
+ if(c.includes("removed")||c.includes("no-cafe")||c.includes("permission"))return T3("This login no longer has access to a café. Ask your manager.","Deze login heeft geen toegang meer tot een café. Vraag het je manager.","Este login já não tem acesso a um café. Fala com o teu gerente.");
+ if(c.includes("too-many-staff"))return T3("You have 30 staff logins, the most a café can have. Remove one you no longer need first.","Je hebt 30 personeelslogins, het maximum voor een café. Verwijder eerst een login die je niet meer nodig hebt.","Tens 30 logins de pessoal, o máximo por café. Remove primeiro um que já não precisas.");
+ if(c.includes("name-taken")||c.includes("bad-name"))return T3("Use a different name, for example with the first letter of the surname.","Gebruik een andere naam, bijvoorbeeld met de eerste letter van de achternaam.","Usa outro nome, por exemplo com a primeira letra do apelido.");
+ if(c.includes("not-owner"))return T3("Only the manager can do this.","Alleen de manager kan dit doen.","Só o gerente pode fazer isto.");
  return loginT("Something went wrong. Try again.","Er ging iets mis. Probeer het opnieuw.")+(c?` (${c})`:"")}
 function cloudReady(){return new Promise((res,rej)=>{let n=0;const t=setInterval(()=>{if(window.CLB){clearInterval(t);res(window.CLB)}else if(++n>100){clearInterval(t);rej(Object.assign(new Error("no cloud"),{code:"network-request-failed"}))}},100)})}
+// After sign-in: check this login may enter its café (a new manager's café is made once their
+// e-mail is verified), then bring the café to this phone. Returns "verify" while the e-mail isn't verified.
 async function finishLogin(acc){
- // check this login may enter its café, then bring the café's shared data to this phone
- const C=await cloudReady();const a=await C.access();if(!a.ok){try{await C.signOut()}catch(e){}throw Object.assign(new Error("replaced"),{code:a.reason==="no-cafe"?"no-cafe":"replaced"})}
+ const C=await cloudReady();let a=await C.access();
+ if(!a.ok&&a.reason==="no-cafe"&&acc.kind==="owner"){if(!acc.verified)return "verify";await C.createCafe();a=await C.access()}
+ if(!a.ok){try{await C.signOut()}catch(e){}throw Object.assign(new Error(a.reason),{code:a.reason==="removed"||a.reason==="no-cafe"?"removed":(a.reason||"unavailable")})}
+ if(a.owner&&(a.v||0)<3)try{a={...a,...await C.upgrade()}}catch(e){}
  let remote=null;try{remote=await C.load()}catch(e){}
+ const own=!!a.owner,kind=own?"owner":acc.kind==="owner"?"staff":acc.kind;
  const key="cafeWork:"+acc.uid,mine=(()=>{try{return JSON.parse(localStorage.getItem(key)||"null")}catch(e){return null}})()||{};
- const bossOK=acc.kind==="owner"||!!localStorage.getItem("clbBossOK:"+acc.uid);if(acc.kind==="owner")localStorage.setItem("clbBossOK:"+acc.uid,"1");
+ const meName=kind==="staff"?(((a.staff||{})[acc.uid]||{}).n||acc.name):(mine.me||"");
  try{
   if(remote&&remote.data){const d=JSON.parse(remote.data),ids=Object.keys(d.doc.cafes||{}),cur=ids.includes(mine.cur)?mine.cur:ids[0];
-   const st={...d.doc.g,cafes:d.doc.cafes,cur,lang:mine.lang||S.lang,me:mine.me||"",role:mine.role||(bossOK?"boss":"trainee")};
-   if(cur&&d.doc.cafes[cur])Object.assign(st,JSON.parse(JSON.stringify(d.doc.cafes[cur])),{me:mine.me||""});Object.values(st.cafes||{}).forEach(c=>{delete c.me});
+   const st={...d.doc.g,cafes:d.doc.cafes,cur,lang:mine.lang||S.lang,me:meName,role:own?(mine.role||"boss"):"trainee"};delete st.pin;
+   if(cur&&d.doc.cafes[cur])Object.assign(st,JSON.parse(JSON.stringify(d.doc.cafes[cur])),{me:meName});Object.values(st.cafes||{}).forEach(c=>{delete c.me});
    localStorage.setItem(key,JSON.stringify(st));localStorage.setItem("clbSync:"+acc.uid,JSON.stringify({base:d.doc,ts:d.ts||{}}))}
-  else if(acc.kind==="owner"&&!localStorage.getItem(key)&&localStorage.getItem("cafeWork")&&!localStorage.getItem("cafeWorkClaimed")){localStorage.setItem(key,localStorage.getItem("cafeWork"));localStorage.setItem("cafeWorkClaimed",acc.uid)}
-  else if(!remote||!remote.data){const st=mine&&Object.keys(mine).length?mine:{};st.role=bossOK?"boss":"trainee";st.lang=st.lang||S.lang;localStorage.setItem(key,JSON.stringify(st))}
-  localStorage.setItem("clbActive",acc.uid);localStorage.setItem("clbUser",acc.name);localStorage.setItem("clbKind",acc.kind)}catch(e){}
+  else if(own&&!localStorage.getItem(key)&&localStorage.getItem("cafeWork")&&!localStorage.getItem("cafeWorkClaimed")){localStorage.setItem(key,localStorage.getItem("cafeWork"));localStorage.setItem("cafeWorkClaimed",acc.uid)}
+  else if(!remote||!remote.data){const st=mine&&Object.keys(mine).length?mine:{};st.role=own?"boss":"trainee";st.lang=st.lang||S.lang;localStorage.setItem(key,JSON.stringify(st))}
+  localStorage.setItem("clbMeta:"+acc.uid,JSON.stringify({staff:a.staff||{},code:a.code||"",team:a.team||null}));
+  localStorage.setItem("clbActive",acc.uid);localStorage.setItem("clbUser",acc.name);localStorage.setItem("clbKind",kind)}catch(e){}
  location.reload()}
 function showLogin(note){
- let mode="in";const el=document.createElement("div");el.id="loginGate";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-labelledby","lgTitle");document.body.appendChild(el);document.body.classList.add("gated");
- const paint=()=>{el.innerHTML=`<div class="lgBox"><img src="icon-192.png" alt="" width="72" height="72" class="lgLogo"><h1 id="lgTitle">Café Lab <span style="color:var(--crema)">Business</span></h1>
-  <p class="hint" style="text-align:center">${mode==="in"?loginT("Baristas: sign in with the team username and password from your manager. Managers: sign in with your email.","Barista's: log in met de teamgebruikersnaam en het wachtwoord van je manager. Managers: log in met je e-mailadres."):loginT("Managers: create your café with your own email and password. Your team gets a separate team login, so you never share your own.","Managers: maak je café aan met je eigen e-mailadres en wachtwoord. Je team krijgt een aparte teamlogin, dus je deelt die van jou nooit.")}</p>
-  ${note?`<p class="out badT" role="alert" style="text-align:center">${note}</p>`:""}
+ let mode="in",vAcc=null;try{note=note||sessionStorage.getItem("clbNote")||"";sessionStorage.removeItem("clbNote")}catch(e){}
+ const el=document.createElement("div");el.id="loginGate";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-labelledby","lgTitle");document.body.appendChild(el);document.body.classList.add("gated");
+ const head=`<img src="icon-192.png" alt="" width="72" height="72" class="lgLogo"><h1 id="lgTitle">Café Lab <span style="color:var(--crema)">Business</span></h1>`;
+ const langs=()=>`<div class="row" style="justify-content:center;gap:6px;margin-top:10px">${["en","nl","pt"].map(l=>`<button type="button" class="lang" data-lglang="${l}" aria-pressed="${(S.lang||"en")===l}">${l.toUpperCase()}</button>`).join("")}</div>`;
+ const paintVerify=()=>{el.innerHTML=`<div class="lgBox">${head}
+  <h2 style="text-align:center;margin:6px 0">${T3("Check your e-mail","Check je e-mail","Verifica o teu e-mail")}</h2>
+  <p class="hint" style="text-align:center">${T3("We sent a link to","We hebben een link gestuurd naar","Enviámos um link para")} <b>${esc(vAcc.email)}</b>. ${T3("Open it to confirm this is your address, then come back here. Your café is made once the address is confirmed.","Open die om te bevestigen dat dit jouw adres is en kom dan hier terug. Je café wordt gemaakt zodra het adres bevestigd is.","Abre-o para confirmar que este é o teu endereço e volta aqui. O teu café é criado assim que o endereço estiver confirmado.")}</p>
+  <p class="hint badT" id="lgErr" role="alert" hidden></p><p class="hint ok" id="lgOk" role="status" hidden></p>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px"><button type="button" class="btn" id="vDone">${T3("I've verified – continue","Ik heb het bevestigd – verder","Já confirmei – continuar")}</button>
+  <button type="button" class="ghost" id="vResend">${T3("Send the e-mail again","Stuur de e-mail opnieuw","Enviar o e-mail outra vez")}</button>
+  <button type="button" class="linkBtn rListEd" id="vOther" style="align-self:center">${T3("Use another account","Een ander account gebruiken","Usar outra conta")}</button></div>${langs()}</div>`;
+  const err=$("#lgErr"),okEl=$("#lgOk"),say=(m,good)=>{(good?err:okEl).hidden=true;const t=good?okEl:err;t.textContent=m;t.hidden=false};
+  el.querySelectorAll("[data-lglang]").forEach(b=>b.onclick=()=>{S.lang=b.dataset.lglang;paintVerify()});
+  $("#vDone").onclick=async()=>{const b=$("#vDone");b.disabled=true;try{const C=await cloudReady();const u=await C.refreshUser();
+   if(!u||!u.verified){b.disabled=false;return say(T3("Not confirmed yet. Open the link in the e-mail first (check your spam folder too).","Nog niet bevestigd. Open eerst de link in de e-mail (kijk ook in je spam).","Ainda não confirmado. Abre primeiro o link do e-mail (vê também o spam)."))}
+   vAcc=u;if(await finishLogin(u)==="verify"){b.disabled=false}}catch(x){b.disabled=false;say(authMsg(x))}};
+  $("#vResend").onclick=async()=>{const b=$("#vResend");b.disabled=true;try{const C=await cloudReady();await C.resendVerification();say(T3("Sent. It can take a few minutes.","Verstuurd. Het kan een paar minuten duren.","Enviado. Pode demorar alguns minutos."),true)}catch(x){say(authMsg(x))}setTimeout(()=>{b.disabled=false},30000)};
+  $("#vOther").onclick=async()=>{try{const C=await cloudReady();await C.signOut()}catch(e){}mode="in";vAcc=null;paint()}};
+ const paint=()=>{if(mode==="verify")return paintVerify();el.innerHTML=`<div class="lgBox">${head}
+  <p class="hint" style="text-align:center">${mode==="in"?T3("Baristas: sign in with the username and password your manager made for you. Managers: sign in with your e-mail.","Barista's: log in met de gebruikersnaam en het wachtwoord die je manager voor je heeft gemaakt. Managers: log in met je e-mailadres.","Baristas: entra com o nome de utilizador e a palavra-passe que o teu gerente criou para ti. Gerentes: entra com o teu e-mail."):T3("Managers: create your café with your own e-mail and password. Each barista then gets their own login from you, so you never share yours.","Managers: maak je café aan met je eigen e-mailadres en wachtwoord. Elke barista krijgt daarna een eigen login van jou, dus je deelt die van jou nooit.","Gerentes: cria o teu café com o teu e-mail e palavra-passe. Depois cada barista recebe de ti o seu próprio login, por isso nunca partilhas o teu.")}</p>
+  ${note?`<p class="out badT" role="alert" style="text-align:center">${esc(note)}</p>`:""}
   <div class="seg" role="group"><button type="button" data-m="in" aria-pressed="${mode==="in"}">${loginT("Sign in","Inloggen")}</button><button type="button" data-m="up" aria-pressed="${mode==="up"}">${loginT("New café (manager)","Nieuw café (manager)")}</button></div>
   <form id="lgForm" novalidate style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
-   <label class="field"><span>${mode==="in"?loginT("Team username or manager email","Teamgebruikersnaam of e-mail van de manager"):loginT("Your email","Je e-mailadres")}</span><input id="lgUser" ${mode==="up"?'type="email" autocomplete="email"':'autocomplete="username"'} autocapitalize="none" spellcheck="false" placeholder="${mode==="in"?loginT("e.g. cornercoffee-team","bijv. koffiehoek-team"):loginT("you@example.com","jij@voorbeeld.nl")}"></label>
+   <label class="field"><span>${mode==="in"?T3("Username or manager e-mail","Gebruikersnaam of e-mail van de manager","Nome de utilizador ou e-mail do gerente"):loginT("Your email","Je e-mailadres")}</span><input id="lgUser" ${mode==="up"?'type="email" autocomplete="email"':'autocomplete="username"'} autocapitalize="none" spellcheck="false" placeholder="${mode==="in"?T3("e.g. ana-k3f9x","bijv. ana-k3f9x","p. ex. ana-k3f9x"):loginT("you@example.com","jij@voorbeeld.nl")}"></label>
    <label class="field"><span>${loginT("Password","Wachtwoord")}</span><input id="lgPass" type="password" autocomplete="${mode==="in"?"current-password":"new-password"}"></label>
    ${mode==="up"?`<label class="field"><span>${loginT("Password again","Wachtwoord nogmaals")}</span><input id="lgPass2" type="password" autocomplete="new-password"></label><p class="hint" style="margin:0">${loginT("At least 6 characters. You can reset it later by email.","Minstens 6 tekens. Je kunt het later via e-mail opnieuw instellen.")}</p>`:""}
    <p class="hint badT" id="lgErr" role="alert" hidden></p><p class="hint ok" id="lgOk" role="status" hidden></p>
    <button class="btn" type="submit" id="lgGo">${mode==="in"?loginT("Sign in","Inloggen"):loginT("Create café","Café aanmaken")}</button>
    ${mode==="in"?`<button type="button" class="linkBtn rListEd" id="lgForgot" style="align-self:center">${loginT("Manager: forgot your password?","Manager: wachtwoord vergeten?")}</button>`:""}
-  </form><div class="row" style="justify-content:center;gap:6px;margin-top:10px">${["en","nl","pt"].map(l=>`<button type="button" class="lang" data-lglang="${l}" aria-pressed="${(S.lang||"en")===l}">${l.toUpperCase()}</button>`).join("")}</div></div>`;
+  </form>${langs()}</div>`;
   el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mode=b.dataset.m;note="";paint()});
   el.querySelectorAll("[data-lglang]").forEach(b=>b.onclick=()=>{S.lang=b.dataset.lglang;paint()});
   const err=$("#lgErr"),okEl=$("#lgOk"),go=$("#lgGo");
   const fail=m=>{okEl.hidden=true;err.textContent=m;err.hidden=false;go.disabled=false;go.textContent=mode==="in"?loginT("Sign in","Inloggen"):loginT("Create café","Café aanmaken")};
-  const fg=$("#lgForgot");if(fg)fg.onclick=async()=>{const u=$("#lgUser").value.trim();err.hidden=true;if(!u.includes("@"))return fail(loginT("Type your manager email above first. Team logins are reset by the manager.","Typ eerst hierboven je e-mailadres als manager. Teamlogins worden door de manager vernieuwd."));
+  const fg=$("#lgForgot");if(fg)fg.onclick=async()=>{const u=$("#lgUser").value.trim();err.hidden=true;if(!u.includes("@"))return fail(T3("Type your manager e-mail above first. Baristas: ask your manager, who can make you a new login.","Typ eerst hierboven je e-mailadres als manager. Barista's: vraag het je manager, die een nieuwe login voor je kan maken.","Escreve primeiro acima o teu e-mail de gerente. Baristas: fala com o teu gerente, que te pode criar um login novo."));
    try{const C=await cloudReady();await C.resetPassword(u);okEl.textContent=loginT("If that email has a café, a reset link is on its way.","Als dat e-mailadres een café heeft, is er een herstellink onderweg.");okEl.hidden=false}catch(x){fail(authMsg(x))}};
   $("#lgForm").onsubmit=async e=>{e.preventDefault();const u=$("#lgUser").value.trim(),pw=$("#lgPass").value;err.hidden=true;okEl.hidden=true;
    if(mode==="up"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u))return fail(loginT("That email address doesn't look right.","Dat e-mailadres lijkt niet te kloppen."));
-   if(mode==="in"&&!u.includes("@")&&!/^[a-z0-9._-]{3,30}$/i.test(u))return fail(loginT("Type the team username or your manager email.","Typ de teamgebruikersnaam of je e-mailadres als manager."));
+   if(mode==="in"&&!u.includes("@")&&!/^[a-z0-9._-]{3,40}$/i.test(u))return fail(T3("Type your username or your manager e-mail.","Typ je gebruikersnaam of je e-mailadres als manager.","Escreve o teu nome de utilizador ou o teu e-mail de gerente."));
    if(pw.length<6)return fail(loginT("The password needs at least 6 characters.","Het wachtwoord moet minstens 6 tekens hebben."));
    if(mode==="up"&&pw!==$("#lgPass2").value)return fail(loginT("The two passwords are not the same.","De twee wachtwoorden zijn niet hetzelfde."));
    go.disabled=true;go.textContent=loginT("One moment…","Even geduld…");
-   try{const C=await cloudReady();const acc=mode==="in"?await C.signIn(u,pw):await C.signUpOwner(u,pw);await finishLogin(acc)}catch(x){fail(authMsg(x))}};
+   try{const C=await cloudReady();const acc=mode==="in"?await C.signIn(u,pw):await C.signUpOwner(u,pw);if(await finishLogin(acc)==="verify"){vAcc=acc;mode="verify";paint()}}catch(x){fail(authMsg(x))}};
   setTimeout(()=>{const f=$("#lgUser");f&&f.focus()},50)};
- paint()}
-async function signOutAccount(){try{const C=await cloudReady();await C.signOut()}catch(e){}
- try{localStorage.removeItem("cafeWork:"+ACCOUNT.uid);localStorage.removeItem("clbSync:"+ACCOUNT.uid);localStorage.removeItem("clbBossOK:"+ACCOUNT.uid);localStorage.removeItem("clbActive");localStorage.removeItem("clbUser");localStorage.removeItem("clbKind")}catch(e){}location.reload()}
+ paint();
+ // a manager who signed up but hasn't confirmed the e-mail yet comes back to the "check your e-mail" step
+ cloudReady().then(C=>C.current()).then(u=>{if(u&&u.kind==="owner"&&!u.verified&&mode==="in"){vAcc=u;mode="verify";paint()}}).catch(()=>{})}
+// this phone's copy of the café, for this login
+const LOCAL_DATA=uid=>["cafeWork:","clbSync:","clbMeta:","clbOwn:"].map(k=>k+uid);
+function forgetLogin(uid){try{LOCAL_DATA(uid).forEach(k=>localStorage.removeItem(k));["clbActive","clbUser","clbKind"].forEach(k=>localStorage.removeItem(k))}catch(e){}}
+async function signOutAccount(){try{const C=await cloudReady();await C.signOut()}catch(e){}forgetLogin(ACCOUNT.uid);location.reload()}
+// removed by the manager (or the café is gone): sign out, clear this phone's copy and say why
+let lost=false;
+async function lostAccess(){if(lost)return;lost=true;forgetLogin(ACCOUNT.uid);try{sessionStorage.setItem("clbNote",T3("This login no longer has access to the café. Ask your manager.","Deze login heeft geen toegang meer tot het café. Vraag het je manager.","Este login já não tem acesso ao café. Fala com o teu gerente."))}catch(e){}
+ try{const C=await cloudReady();if(C.wipeLocal)await C.wipeLocal();else await C.signOut()}catch(e){}location.reload()}
 // ---------- shared café: every phone on the account syncs live; changes merge instead of overwriting ----------
 // these stay on each phone: who is using it, which view and language
 const LOCAL_KEYS=["role","section","me","lang","dialMode","lastSec","cur","savedAt","cafes"];
 const SEP="\u0001",DEV=(()=>{try{let d=localStorage.getItem("clbDevice");if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem("clbDevice",d)}return d}catch(e){return "dev"}})();
 let SYNC=(()=>{try{return JSON.parse(localStorage.getItem("clbSync:"+ACCOUNT.uid)||"null")}catch(e){return null}})()||{base:null,ts:{}};
-let syncState="idle",lastWrite=0,TEAMLOGIN=null;
+let syncState="idle",lastWrite=0;
 const keepSync=()=>{try{localStorage.setItem("clbSync:"+ACCOUNT.uid,JSON.stringify(SYNC))}catch(e){}};
-// per-café things that belong to this phone, not the team
-const LOCAL_C=["me"];
+// per-café things that belong to this phone, not the team (a barista's calculator inputs too)
+const LOCAL_C=IS_OWNER?["me"]:["me","costs"];
 function snapDoc(){stashCafe();const g={};Object.keys(S).forEach(k=>{if(!LOCAL_KEYS.includes(k)&&!PER_CAFE.includes(k)&&S[k]!==undefined)g[k]=S[k]});const d=JSON.parse(JSON.stringify({g,cafes:S.cafes||{}}));Object.values(d.cafes).forEach(c=>LOCAL_C.forEach(k=>delete c[k]));return d}
 const docKeys=d=>d?[...Object.keys(d.g||{}).map(k=>"g"+SEP+k),...Object.entries(d.cafes||{}).flatMap(([id,c])=>Object.keys(c||{}).map(k=>"c"+SEP+id+SEP+k))]:[];
 const docGet=(d,key)=>{if(!d)return undefined;const p=key.split(SEP);return p[0]==="g"?(d.g||{})[p[1]]:((d.cafes||{})[p[1]]||{})[p[2]]};
@@ -1396,15 +1444,18 @@ function mOr(a,b){const o=JSON.parse(JSON.stringify(b||{}));Object.entries(a||{}
 function mUnion(a,b){const o=JSON.parse(JSON.stringify(b||{}));Object.entries(a||{}).forEach(([n,l])=>{o[n]=[...new Set([...(o[n]||[]),...(l||[])])]});return o}
 const byAt=(x,y)=>{const m=new Map();[...(x||[]),...(y||[])].forEach(e=>m.set(e.at,e));return [...m.values()].sort((p,q)=>p.at<q.at?-1:1)};
 function mDial(a,b){const o={...b,...a};o.log=byAt(a.log,b.log);o.full=byAt(a.full,b.full);o.history=byAt(a.history,b.history);const ha=a.house,hb=b.house;o.house=!ha?hb:!hb?ha:(ha.at>=hb.at?ha:hb);if(o.house===hb&&hb&&b.target)o.target=b.target;return o}
-const MERGE_C={clean:mTicks,cleanW:mTicks,quiz:mOr,milkSeen:mUnion,dial:mDial};
+function mMax(a,b){const o=JSON.parse(JSON.stringify(b||{}));Object.entries(a||{}).forEach(([n,m])=>{o[n]=o[n]||{};Object.entries(m||{}).forEach(([k,v])=>{if(typeof v==="number"&&!(o[n][k]>=v))o[n][k]=v})});return o}
+const MERGE_C={clean:mTicks,cleanW:mTicks,quiz:mOr,milkSeen:mUnion,dial:mDial,signAt:mMax};
 function mergeDocs(L,Lts,R,Rts){const ts={...Rts};Object.entries(Lts).forEach(([k,v])=>{if(!(k in ts)||v>ts[k])ts[k]=v});const out={g:{},cafes:{}};
  new Set([...Object.keys(L.g),...Object.keys(R.g||{})]).forEach(k=>{const key="g"+SEP+k,l=Lts[key]||0,r=Rts[key]||0,v=l>r?L.g[k]:(k in (R.g||{})?R.g[k]:L.g[k]);if(v!==undefined)out.g[k]=v});
  new Set([...Object.keys(L.cafes),...Object.keys(R.cafes||{})]).forEach(id=>{const del=ts["del"+SEP+id]||0;let last=ts["new"+SEP+id]||0;Object.keys(ts).forEach(k=>{if(k.startsWith("c"+SEP+id+SEP))last=Math.max(last,ts[k])});if(del&&del>=last)return;
   const lc=L.cafes[id],rc=(R.cafes||{})[id];if(!lc||!rc){out.cafes[id]=JSON.parse(JSON.stringify(lc||rc));return}const c={};
   new Set([...Object.keys(lc),...Object.keys(rc)]).forEach(k=>{const key="c"+SEP+id+SEP+k,l=Lts[key]||0,r=Rts[key]||0;if(MERGE_C[k]&&lc[k]&&rc[k]&&typeof lc[k]==="object")c[k]=MERGE_C[k](lc[k],rc[k]);else{const v=l>r?lc[k]:(k in rc?rc[k]:lc[k]);if(v!==undefined)c[k]=v}});out.cafes[id]=c});
  return {doc:out,ts}}
-function parseRemote(r){if(!r)return null;if(r.data){try{const d=JSON.parse(r.data);return {doc:d.doc,ts:d.ts||{},by:r.by,at:r.updatedAt}}catch(e){return null}}
- if(r.json){try{const o=JSON.parse(r.json);const g={};Object.keys(o).forEach(k=>{if(!LOCAL_KEYS.includes(k)&&!PER_CAFE.includes(k))g[k]=o[k]});const cafes=o.cafes&&Object.keys(o.cafes).length?o.cafes:{c1:Object.fromEntries(PER_CAFE.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]))};return {doc:{g,cafes},ts:{},legacy:true}}catch(e){return null}}return null}
+function parseRemote(r){if(!r)return null;let o=null;
+ if(r.data){try{const d=JSON.parse(r.data);if(d&&d.doc&&typeof d.doc==="object")o={doc:{g:d.doc.g||{},cafes:d.doc.cafes||{}},ts:d.ts||{},by:r.by,at:r.updatedAt}}catch(e){}}
+ else if(r.json){try{const j=JSON.parse(r.json);const g={};Object.keys(j).forEach(k=>{if(!LOCAL_KEYS.includes(k)&&!PER_CAFE.includes(k))g[k]=j[k]});const cafes=j.cafes&&Object.keys(j.cafes).length?j.cafes:{c1:Object.fromEntries(PER_CAFE.filter(k=>j[k]!==undefined).map(k=>[k,j[k]]))};o={doc:{g,cafes},ts:{},legacy:true}}catch(e){}}
+ if(o)delete o.doc.g.pin;return o}
 // put a merged copy into this phone's state, then redraw (later if someone is typing)
 let redrawLater=false;
 function applyDoc(d){const before=JSON.stringify(snapDoc());if(JSON.stringify(d)===before)return;const keep={};Object.entries(S.cafes||{}).forEach(([id,c])=>{keep[id]={};LOCAL_C.forEach(k=>keep[id][k]=c[k])});
@@ -1414,43 +1465,128 @@ function redraw(){const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SEL
  if(typing||dlgOpen||document.getElementById("loginGate")){redrawLater=true;return}redrawLater=false;const y=scrollY;renderMenu();(VIEWS[S.section]||VIEWS.setup)();scrollTo(0,y)}
 document.addEventListener("focusout",()=>{if(redrawLater)setTimeout(()=>{if(redrawLater)redraw()},300)});
 $("#dlg").addEventListener("close",()=>{if(redrawLater)setTimeout(redraw,50)});
-const docFields=m=>({data:JSON.stringify({doc:m.doc,ts:m.ts}),by:DEV,updatedAt:(lastWrite=Date.now()),v:2});
+const docFields=m=>({data:JSON.stringify({doc:m.doc,ts:m.ts}),by:DEV,updatedAt:(lastWrite=Date.now()),v:3});
 let pushT=null,pushing=false,again=false;
-function cloudSave(){if(!ACCOUNT.uid)return;clearTimeout(pushT);pushT=setTimeout(push,700)}
+function cloudSave(){if(!ACCOUNT.uid||!IS_OWNER)return;clearTimeout(pushT);pushT=setTimeout(push,700)}
 async function push(){if(pushing){again=true;return}pushing=true;syncState="saving";paintSync();
  try{const C=await cloudReady();const local=snapDoc();stamp(local);let m=null;
   try{await C.transact(cur=>{const R=parseRemote(cur);m=R?mergeDocs(local,SYNC.ts,R.doc,R.ts):{doc:local,ts:{...SYNC.ts}};return docFields(m)})}
-  catch(e){m=SYNC.base?mergeDocs(local,SYNC.ts,SYNC.base,{}):{doc:local,ts:{...SYNC.ts}};try{await C.put(docFields(m))}catch(x){}syncState=navigator.onLine?"error":"offline"}
+  catch(e){if(e&&e.code==="permission-denied"){pushing=false;return lostAccess()}m=SYNC.base?mergeDocs(local,SYNC.ts,SYNC.base,{}):{doc:local,ts:{...SYNC.ts}};try{await C.put(docFields(m))}catch(x){}syncState=navigator.onLine?"error":"offline"}
   // anything changed on this phone while the save was on its way must win over the saved copy
   if(m){const cur=snapDoc(),changed=JSON.stringify(cur)!==JSON.stringify(local);SYNC={base:m.doc,ts:{...m.ts}};if(changed){stamp(cur,local);const m2=mergeDocs(cur,SYNC.ts,m.doc,m.ts);SYNC.ts=m2.ts;keepSync();applyDoc(m2.doc);again=true}else{keepSync();applyDoc(m.doc)}}if(syncState==="saving")syncState="ok"}catch(e){syncState=navigator.onLine?"error":"offline"}
  pushing=false;paintSync();if(again){again=false;push()}}
-function onRemote(r,pending){if(pending)return;const R=parseRemote(r);if(!R)return;if(R.by===DEV&&R.at===lastWrite)return;
+function onRemote(r,pending,meta){if(meta){const was=JSON.stringify(META);keepMeta(meta);if(JSON.stringify(META)!==was&&(S.section==="setup"||S.section==="account"||S.section==="today"))redraw()}
+ if(pending)return;const R=parseRemote(r);if(!R)return;
+ if(!IS_OWNER){if(IS_STAFF){OWN=ownWork();keepOwn()}SYNC={base:R.doc,ts:R.ts};keepSync();workView();syncState="ok";paintSync();return}
+ if(R.by===DEV&&R.at===lastWrite){absorbWork();return}
  const local=snapDoc();stamp(local);const m=mergeDocs(local,SYNC.ts,R.doc,R.ts);const localNewer=JSON.stringify(m.doc)!==JSON.stringify(R.doc);
- SYNC={base:R.doc,ts:{...m.ts}};keepSync();applyDoc(m.doc);syncState="ok";paintSync();if(localNewer)cloudSave()}
+ SYNC={base:R.doc,ts:{...m.ts}};keepSync();applyDoc(m.doc);syncState="ok";paintSync();if(localNewer)cloudSave();absorbWork()}
+/* ---------- work logs: each barista login writes only its own shots, cleaning ticks and passed tests,
+   to bizCafes/<café>/work/<login>. Every phone lays them over the café; the manager's phone also saves
+   them into the café. Names always come from the manager's staff list, never from the log itself. */
+let WORKS=[],OWN=(()=>{try{return JSON.parse(localStorage.getItem("clbOwn:"+ACCOUNT.uid)||"null")}catch(e){return null}})();
+const keepOwn=()=>{try{localStorage.setItem("clbOwn:"+ACCOUNT.uid,JSON.stringify(OWN))}catch(e){}};
+const wStr=(v,n)=>typeof v==="string"?v.slice(0,n):"",wNum=v=>typeof v==="number"&&isFinite(v)?v:undefined;
+const DAY_RX=/^\d{4}-\d{2}-\d{2}$/,WEEK_RX=/^\d{4}-W\d{1,2}$/,HHMM_RX=/^\d{2}:\d{2}$/,ID_RX=/^[\w-]{1,40}$/;
+function cleanShot(e){if(!e||typeof e!=="object")return null;const at=wStr(e.at,30);if(!at||isNaN(Date.parse(at)))return null;const o={};
+ ["dose","yield","time","taste","tamper"].forEach(k=>{const v=wNum(e[k]);if(v!==undefined)o[k]=v});o.grind=wStr(e.grind,20);o.mode="daily";o.at=at;o.day=DAY_RX.test(e.day)?e.day:at.slice(0,10);o.ok=e.ok===true;return o}
+function cleanTicks(s,kn,rx){if(!s||typeof s!=="object"||!rx.test(s[kn]))return null;const o={[kn]:s[kn]};
+ Object.entries(s.t&&typeof s.t==="object"?s.t:{}).slice(0,300).forEach(([id,v])=>{if(!ID_RX.test(id)||id===kn||!v||typeof v!=="object")return;const at=wNum(v.at);if(!at)return;o[id]=v.off?{off:true,at}:{t:HHMM_RX.test(v.t)?v.t:"",at}});return o}
+// lay work logs over a café document d ({g, cafes}); names: login -> name from the staff list
+function overlayWork(d,works,names){works.forEach(w=>{const name=names[w.uid];if(!name)return;let x=w.data;
+  if(typeof x==="string"){try{x=JSON.parse(x)}catch(e){return}}if(!x||typeof x!=="object"||!x.cafes||typeof x.cafes!=="object")return;
+  Object.entries(x.cafes).forEach(([id,wc])=>{const c=d.cafes[id];if(!c||!wc||typeof wc!=="object")return;
+   if(!Array.isArray(c.staff))c.staff=[];if(!c.staff.includes(name))c.staff.push(name);
+   const shots=(Array.isArray(wc.log)?wc.log:[]).slice(-300).map(cleanShot).filter(Boolean).map(e=>({...e,by:name,u:w.uid}));
+   if(shots.length){c.dial=c.dial&&typeof c.dial==="object"?c.dial:{log:[]};c.dial.log=byAt(c.dial.log,shots);
+    const newest=[...(c.dial.log||[]),...(c.dial.full||[])].reduce((a,e)=>e&&(!a||e.at>a.at)?e:a,null);
+    if(newest&&newest.u===w.uid){if(newest.grind)c.dial.lastGrind=newest.grind;if(newest.tamper>0)c.tamper={...(c.tamper||{}),kg:newest.tamper}}}
+   [["clean","day",DAY_RX],["cleanW","week",WEEK_RX]].forEach(([k,kn,rx])=>{const t=cleanTicks(wc[k],kn,rx);if(!t)return;
+    Object.keys(t).forEach(i=>{if(i!==kn)t[i]=t[i].off?{...t[i],u:w.uid}:{...t[i],by:name,u:w.uid}});c[k]=c[k]&&typeof c[k]==="object"?mTicks(t,c[k]):t});
+   const q=wc.quiz&&typeof wc.quiz==="object"?wc.quiz:{};
+   Object.entries(q).forEach(([k,at])=>{if(!/^\d{1,2}$/.test(k)||!SKILLS[+k]||!wNum(at))return;c.quiz=c.quiz||{};(c.quiz[name]=c.quiz[name]||{})[k]=true;
+    c.signoff=c.signoff||{};const so=(c.signoff[name]=c.signoff[name]||{}),sa=((c.signAt||{})[name]||{})[k]||0;if(so[k]!=="ok"&&so[k]!=="ask"&&at>sa)so[k]="ask"});
+   if(Array.isArray(wc.milk)){const ms=wc.milk.filter(s=>typeof s==="number"||typeof s==="string"&&s.length<=20).slice(0,40);if(ms.length){c.milkSeen=c.milkSeen||{};c.milkSeen[name]=[...new Set([...(c.milkSeen[name]||[]),...ms])]}}
+  })});return d}
+const staffNames=()=>Object.fromEntries(Object.entries(META.staff||{}).map(([u,s])=>[u,s&&typeof s.n==="string"?s.n.trim().slice(0,40):""]));
+// a barista's own work, taken from this phone's state
+function ownWork(){stashCafe();const me=ACCOUNT.uid,name=myName(),prev=(OWN&&OWN.cafes)||{},base=(SYNC.base&&SYNC.base.cafes)||{},out={v:1,cafes:{}},cut=dayKey(Date.now()-14*864e5);
+ Object.entries(S.cafes||{}).forEach(([id,c])=>{const p=prev[id]||{},o={};
+  const shots=((c.dial&&c.dial.log)||[]).filter(e=>e&&e.u===me&&String(e.day)>=cut).slice(-200).map(cleanShot).filter(Boolean);if(shots.length)o.log=shots;
+  [["clean","day"],["cleanW","week"]].forEach(([k,kn])=>{const s=c[k];if(!s||!s[kn])return;const t={};Object.entries(s).forEach(([i,v])=>{if(i!==kn&&v&&typeof v==="object"&&v.u===me)t[i]=v.off?{off:true,at:v.at}:{t:v.t||"",at:v.at}});if(Object.keys(t).length)o[k]={[kn]:s[kn],t}});
+  // tests passed on this login (not ones the café already had), with the time they were passed
+  const qz=(c.quiz||{})[name]||{},had=((base[id]||{}).quiz||{})[name]||{},pq=p.quiz||{},q={};Object.keys(qz).forEach(k=>{if(qz[k]&&(pq[k]||!had[k]))q[k]=pq[k]||Date.now()});if(Object.keys(q).length)o.quiz=q;
+  const ms=(c.milkSeen||{})[name];if(Array.isArray(ms)&&ms.length)o.milk=ms.slice(0,40);
+  if(Object.keys(o).length)out.cafes[id]=o});
+ return out}
+// what a barista (or old team login) sees: the café as the manager saved it, plus everyone's work
+function workView(){if(!SYNC.base)return;const d=JSON.parse(JSON.stringify(SYNC.base)),names=staffNames();let list=WORKS;
+ if(IS_STAFF){names[ACCOUNT.uid]=myName();list=[...WORKS.filter(w=>w.uid!==ACCOUNT.uid),...(OWN?[{uid:ACCOUNT.uid,data:OWN}]:[])];Object.values(d.cafes).forEach(c=>{if(!Array.isArray(c.staff))c.staff=[];if(!c.staff.includes(myName()))c.staff.push(myName())})}
+ overlayWork(d,list,names);applyDoc(d);if(IS_STAFF&&S.me!==myName()){S.me=myName();localOnlySave()}}
+// the manager's phone saves everyone's work into the café
+function absorbWork(){if(!IS_OWNER||!WORKS.length)return;const local=snapDoc(),d=overlayWork(JSON.parse(JSON.stringify(local)),WORKS,staffNames());if(JSON.stringify(d)!==JSON.stringify(local)){applyDoc(d);save()}}
+function onWork(list){WORKS=(list||[]).filter(w=>w&&typeof w.uid==="string");
+ if(IS_STAFF){const mine=WORKS.find(w=>w.uid===ACCOUNT.uid);if(!OWN&&mine){try{OWN=JSON.parse(mine.data);keepOwn()}catch(e){}}}
+ if(IS_OWNER)absorbWork();else workView()}
+let workT=null;
+function workSave(){if(!IS_STAFF)return;OWN=ownWork();let s=JSON.stringify(OWN);
+ // keep the log well under the size the server accepts
+ while(s.length>150000&&Object.values(OWN.cafes).some(c=>c.log&&c.log.length>10)){Object.values(OWN.cafes).forEach(c=>{if(c.log&&c.log.length>10)c.log=c.log.slice(Math.ceil(c.log.length/4))});s=JSON.stringify(OWN)}
+ keepOwn();clearTimeout(workT);workT=setTimeout(pushWork,700)}
+async function pushWork(){if(!IS_STAFF||!OWN)return;syncState="saving";paintSync();
+ try{const C=await cloudReady();await C.putWork(JSON.stringify(OWN));syncState="ok"}catch(e){if(e&&e.code==="permission-denied")return lostAccess();syncState=navigator.onLine?"error":"offline"}paintSync()}
+function onCloudErr(code){if(code==="permission-denied"||code==="no-cafe")lostAccess()}
 let localOnlySave=()=>{};
-{const _save=save;localOnlySave=()=>{S.savedAt=Date.now();_save()};save=()=>{if(!ACCOUNT.uid)return;S.savedAt=Date.now();_save();cloudSave()}}
+{const _save=save;localOnlySave=()=>{S.savedAt=Date.now();_save()};save=()=>{if(!ACCOUNT.uid)return;S.savedAt=Date.now();_save();if(IS_OWNER)cloudSave();else if(IS_STAFF)workSave()}}
 function paintSync(){const el=$("#syncDot");if(!el)return;el.className="syncDot "+syncState;el.title=syncState==="ok"?loginT("Synced with your team","Gesynchroniseerd met je team"):syncState==="offline"?loginT("Offline: changes sync when you're back online","Offline: wijzigingen worden gesynchroniseerd zodra je weer online bent"):syncState==="saving"?loginT("Syncing…","Synchroniseren…"):loginT("Couldn't sync yet; it will try again","Nog niet gesynchroniseerd; het wordt opnieuw geprobeerd")}
-addEventListener("online",()=>{if(ACCOUNT.uid)cloudSave()});addEventListener("offline",()=>{syncState="offline";paintSync()});
+addEventListener("online",()=>{if(!ACCOUNT.uid)return;if(IS_OWNER)cloudSave();else if(IS_STAFF)pushWork()});addEventListener("offline",()=>{syncState="offline";paintSync()});
 async function cloudCheck(){
  try{const C=await cloudReady();const u=await C.current();
   if(!u){if(navigator.onLine){try{localStorage.removeItem("clbActive")}catch(e){}location.reload()}return}
-  if(u.uid!==ACCOUNT.uid){try{localStorage.setItem("clbActive",u.uid);localStorage.setItem("clbUser",u.name);localStorage.setItem("clbKind",u.kind)}catch(e){}location.reload();return}
-  // a team login the manager has replaced stops working on every phone
-  if(navigator.onLine&&C.access){const a=await C.access();if(!a.ok&&a.reason!=="unavailable"){try{await C.signOut()}catch(e){}try{["cafeWork:","clbSync:","clbBossOK:"].forEach(k=>localStorage.removeItem(k+ACCOUNT.uid));["clbActive","clbUser","clbKind"].forEach(k=>localStorage.removeItem(k))}catch(e){}
-   showLogin(loginT("This team login no longer works. Ask your manager for the new one.","Deze teamlogin werkt niet meer. Vraag je manager om de nieuwe."));return}TEAMLOGIN=a.team||null;if(S.section==="setup")redraw()}
-  // a phone that never unlocked the manager PIN opens as a barista
-  if(S.pin&&S.role==="boss"&&!localStorage.getItem("clbBossOK:"+ACCOUNT.uid)){S.role="trainee";S.section=null;localOnlySave();go()}
-  if(C.watch)C.watch(onRemote);cloudSave()}catch(e){}}
-function accountPanel(){const owner=ACCOUNT.kind!=="team";return `<div class="panel" id="acctPanel"><div class="row spread" style="flex-wrap:nowrap;align-items:flex-start"><span><b>${owner?loginT("Manager","Manager"):loginT("Team login","Teamlogin")}: ${esc(ACCOUNT.user)}</b> <span id="syncDot" class="syncDot ${syncState}"></span><br><small class="hint">${owner?loginT("Only you sign in with this email. Your team uses the team login below, so they never need your email or password.","Alleen jij logt in met dit e-mailadres. Je team gebruikt de teamlogin hieronder, dus zij hebben jouw e-mail en wachtwoord nooit nodig."):loginT("You're signed in with the café's team login. Changes appear on every phone within seconds.","Je bent ingelogd met de teamlogin van het café. Wijzigingen staan binnen enkele seconden op elke telefoon.")}</small>${owner&&!S.pin?`<br><small class="badT"><b>${loginT("Set a manager PIN below, so baristas can't open the boss menu on their phones.","Stel hieronder een manager-pincode in, zodat barista's het menu van de baas niet op hun telefoon kunnen openen.")}</b></small>`:""}</span><button type="button" class="ghost" id="signOut">${loginT("Sign out","Uitloggen")}</button></div>
- ${owner?`<div class="teamBox"><h3 style="margin:12px 0 4px">${loginT("Team login for your baristas","Teamlogin voor je barista's")}</h3><div id="teamNow">${TEAMLOGIN?`<p style="margin:0">${loginT("Team username","Teamgebruikersnaam")}: <b>${esc(TEAMLOGIN.username)}</b></p><p class="hint" style="margin:4px 0 0">${loginT("Give this username and its password to your team. To lock someone out, make a new team login: the old one stops working on every phone.","Geef deze gebruikersnaam en het wachtwoord aan je team. Wil je iemand buitensluiten, maak dan een nieuwe teamlogin: de oude werkt dan op geen enkele telefoon meer.")}</p>`:`<p class="hint" style="margin:0">${loginT("Not made yet. Choose any username and password for your team: they sign in with these on their own phones.","Nog niet gemaakt. Kies een gebruikersnaam en wachtwoord voor je team: daarmee loggen zij in op hun eigen telefoon.")}</p>`}</div>
-  <details${TEAMLOGIN?"":" open"} style="margin-top:8px"><summary>${TEAMLOGIN?loginT("Make a new team login","Nieuwe teamlogin maken"):loginT("Make the team login","Teamlogin maken")}</summary><div class="grid" style="margin-top:8px"><label class="field"><span>${loginT("Team username","Teamgebruikersnaam")}</span><input id="tlUser" autocapitalize="none" spellcheck="false" placeholder="${loginT("e.g. cornercoffee-team","bijv. koffiehoek-team")}"></label><label class="field"><span>${loginT("Team password","Teamwachtwoord")}</span><input id="tlPass" autocapitalize="none" spellcheck="false" placeholder="${loginT("at least 6 characters","minstens 6 tekens")}"></label></div>
-  <p class="hint badT" id="tlErr" hidden></p><button type="button" class="btn" id="tlMake">${TEAMLOGIN?loginT("Replace the team login","Teamlogin vervangen"):loginT("Make team login","Teamlogin maken")}</button></details></div>`:""}</div>`}
-async function makeTeamLogin(){const u=$("#tlUser").value.trim().toLowerCase(),pw=$("#tlPass").value,er=$("#tlErr"),b=$("#tlMake");er.hidden=true;
+  if(u.uid!==ACCOUNT.uid){forgetLogin(ACCOUNT.uid);location.reload();return}
+  // a login the manager has removed stops working on every phone
+  if(navigator.onLine){const a=await C.access();if(!a.ok&&(a.reason==="removed"||a.reason==="no-cafe"))return lostAccess();
+   if(a.ok){let m=a;if(a.owner&&(a.v||0)<3)try{m=await C.upgrade()}catch(e){}const was=JSON.stringify(META);keepMeta(m);if(JSON.stringify(META)!==was)redraw()}}
+  await C.watch(onRemote,onCloudErr);await C.watchWork(onWork,onCloudErr);if(IS_OWNER)cloudSave();else if(IS_STAFF&&OWN)pushWork()}catch(e){}}
+/* ---------- account panel: who is signed in, staff logins (manager), the old team login ---------- */
+const fmtDay=t=>{try{return new Date(t).toLocaleDateString(LOC(),{day:"numeric",month:"short",year:"numeric"})}catch(e){return ""}};
+function teamBanner(where){const t=META.team;if(!IS_OWNER||!t)return "";
+ return `<div class="panel warnBox" id="teamBanner"><h3 style="margin-top:0">${T3("Move your team to personal logins","Zet je team over op persoonlijke logins","Passa a tua equipa para logins pessoais")}</h3><p>${T3("Your café still has the old shared team login","Je café heeft nog de oude gedeelde teamlogin","O teu café ainda tem o antigo login partilhado da equipa")}${t.username?` (<b>${esc(t.username)}</b>)`:""}. ${T3("Make a login for each barista, then remove the shared one: it stops working on every phone at once.","Maak een login voor elke barista en verwijder dan de gedeelde: die werkt dan meteen op geen enkele telefoon meer.","Cria um login para cada barista e depois remove o partilhado: deixa logo de funcionar em todos os telemóveis.")}</p>
+ ${where==="today"?`<button type="button" class="btn" data-sec="setup">${T3("Make staff logins","Personeelslogins maken","Criar logins de pessoal")}</button>`:`<button type="button" class="ghost badT" id="rmTeam">${T3("Remove the shared team login","Gedeelde teamlogin verwijderen","Remover o login partilhado")}</button>`}</div>`}
+function accountPanel(){
+ const head=(who,hint)=>`<div class="row spread" style="flex-wrap:nowrap;align-items:flex-start"><span><b>${who}</b> <span id="syncDot" class="syncDot ${syncState}"></span><br><small class="hint">${hint}</small></span><button type="button" class="ghost" id="signOut">${loginT("Sign out","Uitloggen")}</button></div>`;
+ if(IS_STAFF)return `<div class="panel" id="acctPanel">${head(`${esc(myName())} · ${T3("username","gebruikersnaam","utilizador")} ${esc(ACCOUNT.user)}`,T3("Your manager made this login for you. The shots, cleaning ticks and tests you log are shared with your café. Forgot your password? Ask your manager for a new login.","Je manager heeft deze login voor je gemaakt. De shots, schoonmaakvinkjes en toetsen die je logt, worden gedeeld met je café. Wachtwoord vergeten? Vraag je manager om een nieuwe login.","O teu gerente criou este login para ti. As extrações, limpezas e testes que registas são partilhados com o teu café. Esqueceste a palavra-passe? Pede ao teu gerente um login novo."))}</div>`;
+ if(IS_TEAM)return `<div class="panel" id="acctPanel">${head(`${loginT("Team login","Teamlogin")}: ${esc(ACCOUNT.user)}`,T3("This shared team login is being retired. Ask your manager for your own login. Until then you can read everything, but what you tick or log here stays on this phone.","Deze gedeelde teamlogin verdwijnt. Vraag je manager om een eigen login. Tot die tijd kun je alles lezen, maar wat je hier afvinkt of logt, blijft op deze telefoon.","Este login partilhado vai acabar. Pede ao teu gerente o teu próprio login. Até lá podes ler tudo, mas o que marcas ou registas aqui fica só neste telemóvel."))}</div>`;
+ const list=Object.entries(META.staff||{}).filter(([,s])=>s&&typeof s==="object").sort((a,b)=>String(a[1].n).localeCompare(String(b[1].n)));
+ return `<div class="panel" id="acctPanel">${head(`${loginT("Manager","Manager")}: ${esc(ACCOUNT.user)}`,T3("Only you sign in with this e-mail. Each barista gets their own login below, so nobody needs your e-mail or password.","Alleen jij logt in met dit e-mailadres. Elke barista krijgt hieronder een eigen login, dus niemand heeft jouw e-mail of wachtwoord nodig.","Só tu entras com este e-mail. Cada barista recebe abaixo o seu próprio login, por isso ninguém precisa do teu e-mail nem da tua palavra-passe."))}
+ ${teamBanner("setup")}
+ <div class="teamBox"><h3 style="margin:12px 0 4px">${T3("Staff logins","Personeelslogins","Logins do pessoal")} <small class="hint">${list.length}/30</small></h3>
+ ${list.length?`<div style="display:flex;flex-direction:column;gap:6px">${list.map(([u,s])=>`<div class="cafeRow"><span><b>${esc(s.n)}</b><br><small class="hint">${T3("username","gebruikersnaam","utilizador")} <b>${esc(s.u)}</b>${s.at?" · "+esc(fmtDay(s.at)):""}</small></span><button type="button" class="ghost" data-rmstaff="${esc(u)}">${T3("Remove","Verwijderen","Remover")}</button></div>`).join("")}</div>`:`<p class="hint" style="margin:0">${T3("No staff logins yet. Make one for each barista: they sign in with it on their own phone.","Nog geen personeelslogins. Maak er een voor elke barista: daarmee loggen ze in op hun eigen telefoon.","Ainda não há logins de pessoal. Cria um para cada barista: entram com ele no seu próprio telemóvel.")}</p>`}
+ <p class="hint">${T3("Removing a login cuts that person off on every phone straight away. Staff can't reset a password by e-mail: if someone forgets it, remove the login and make a new one.","Een login verwijderen sluit die persoon meteen op elke telefoon buiten. Personeel kan een wachtwoord niet via e-mail herstellen: vergeet iemand het, verwijder de login en maak een nieuwe.","Remover um login corta logo o acesso dessa pessoa em todos os telemóveis. O pessoal não pode repor a palavra-passe por e-mail: se alguém a esquecer, remove o login e cria um novo.")}</p>
+ ${list.length<30?`<details${list.length>=5?"":" open"} style="margin-top:8px"><summary>${T3("Make a staff login","Personeelslogin maken","Criar login de pessoal")}</summary><div class="grid" style="margin-top:8px"><label class="field"><span>${T3("Barista's name","Naam van de barista","Nome do barista")}</span><input id="slName" maxlength="40" autocomplete="off" placeholder="${T3("e.g. Ana","bijv. Ana","p. ex. Ana")}"></label><label class="field"><span>${T3("Password for them","Wachtwoord voor die persoon","Palavra-passe para essa pessoa")}</span><input id="slPass" type="text" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="${T3("at least 8 characters","minstens 8 tekens","pelo menos 8 caracteres")}"></label></div>
+ <p class="hint badT" id="slErr" role="alert" hidden></p><button type="button" class="btn" id="slMake">${T3("Make login","Login maken","Criar login")}</button></details>`:""}
+ <div id="slOut" role="status"></div></div></div>`}
+function wireAccount(){const so=$("#signOut");if(so)so.onclick=()=>twice(so,signOutAccount);
+ const mk=$("#slMake");if(mk)mk.onclick=makeStaffLogin;
+ document.querySelectorAll("[data-rmstaff]").forEach(b=>b.onclick=()=>twice(b,()=>removeStaffLogin(b.dataset.rmstaff)));
+ const rt=$("#rmTeam");if(rt)rt.onclick=()=>twice(rt,removeTeamLogin)}
+async function makeStaffLogin(){const name=$("#slName").value.trim().replace(/\s+/g," "),pw=$("#slPass").value,er=$("#slErr"),b=$("#slMake");er.hidden=true;
  const fail=m=>{er.textContent=m;er.hidden=false;b.disabled=false};
- if(!/^[a-z0-9._-]{3,30}$/.test(u))return fail(loginT("Use 3–30 letters, numbers, dots, dashes or underscores for the username.","Gebruik 3–30 letters, cijfers, punten, streepjes of liggende streepjes voor de gebruikersnaam."));
- if(pw.length<6)return fail(loginT("The password needs at least 6 characters.","Het wachtwoord moet minstens 6 tekens hebben."));
- if(TEAMLOGIN&&!b.dataset.armed)return twice(b,()=>makeTeamLogin());
- b.disabled=true;try{const C=await cloudReady();const t=await C.makeTeamLogin(u,pw);TEAMLOGIN={username:t.username};toast(loginT("Team login ready. Share the username and password with your team.","Teamlogin klaar. Deel de gebruikersnaam en het wachtwoord met je team."));VIEWS.setup()}catch(x){fail(authMsg(x))}}
+ if(!name||name.length>40)return fail(T3("Type the barista's name (up to 40 characters).","Typ de naam van de barista (maximaal 40 tekens).","Escreve o nome do barista (até 40 caracteres)."));
+ if(!/[a-z0-9]/i.test(name.normalize("NFKD")))return fail(T3("The name needs at least one letter or number from a–z or 0–9.","De naam moet minstens één letter of cijfer uit a–z of 0–9 hebben.","O nome precisa de pelo menos uma letra ou número de a–z ou 0–9."));
+ if(Object.values(META.staff||{}).some(s=>s&&String(s.n).toLowerCase()===name.toLowerCase()))return fail(T3("There's already a login with that name. Add the first letter of the surname, for example.","Er is al een login met die naam. Voeg bijvoorbeeld de eerste letter van de achternaam toe.","Já existe um login com esse nome. Junta, por exemplo, a primeira letra do apelido."));
+ if(pw.length<8)return fail(T3("The password needs at least 8 characters.","Het wachtwoord moet minstens 8 tekens hebben.","A palavra-passe precisa de pelo menos 8 caracteres."));
+ b.disabled=true;try{const C=await cloudReady();const r=await C.makeStaffLogin(name,pw);
+  META.staff={...(META.staff||{}),[r.uid]:{u:r.username,n:r.name,at:Date.now()}};keepMeta(META);
+  if(!S.staff.includes(r.name)){S.staff.push(r.name);save()}
+  VIEWS.setup();const out=$("#slOut");if(out){out.innerHTML=`<div class="panel okBox"><p style="margin:0">${T3("Login ready for","Login klaar voor","Login pronto para")} <b>${esc(r.name)}</b>.</p><p style="margin:4px 0 0">${T3("Username","Gebruikersnaam","Nome de utilizador")}: <b class="selAll">${esc(r.username)}</b></p><p class="hint" style="margin:4px 0 0">${T3("Give them this username and the password you chose. They sign in with it on their own phone.","Geef deze gebruikersnaam en het gekozen wachtwoord aan die persoon. Daarmee logt die in op de eigen telefoon.","Dá-lhe este nome de utilizador e a palavra-passe que escolheste. Entra com eles no seu próprio telemóvel.")}</p></div>`;out.scrollIntoView({block:"center"})}}
+ catch(x){fail(x&&/invalid-email/.test(x.code||"")?T3("The sign-in service didn't accept the staff address. The app owner has to check the staff login settings.","De inlogdienst accepteerde het personeelsadres niet. De eigenaar van de app moet de instellingen voor personeelslogins controleren.","O serviço de login não aceitou o endereço do pessoal. O dono da app tem de verificar as definições dos logins do pessoal."):authMsg(x))}}
+async function removeStaffLogin(uid){try{const C=await cloudReady();await C.removeStaff(uid);const s={...(META.staff||{})};delete s[uid];META.staff=s;keepMeta(META);toast(T3("Login removed. It no longer works on any phone.","Login verwijderd. Die werkt op geen enkele telefoon meer.","Login removido. Já não funciona em nenhum telemóvel."));VIEWS.setup()}catch(x){toast(authMsg(x))}}
+async function removeTeamLogin(){try{const C=await cloudReady();await C.removeTeamLogin();META.team=null;keepMeta(META);toast(T3("The shared team login is removed.","De gedeelde teamlogin is verwijderd.","O login partilhado foi removido."));VIEWS.setup()}catch(x){toast(authMsg(x))}}
+VIEWS.account=()=>{V(accountPanel());wireAccount();stagger($("#view"))};
+{const _today=VIEWS.today;VIEWS.today=()=>{_today();const t=$("#view .today");if(t&&IS_OWNER&&META.team)t.insertAdjacentHTML("afterbegin",teamBanner("today"))}}
+// a barista login always logs as that barista: the name pickers show only their own name
+function lockMe(){if(!IS_STAFF)return;document.querySelectorAll("#dWho,#me,#rWho").forEach(s=>{if(s.dataset.locked)return;s.dataset.locked="1";s.innerHTML=`<option selected>${esc(myName())}</option>`;s.disabled=true})}
 
 
 /* ---------- your own machines and grinders ---------- */
@@ -1483,6 +1619,7 @@ function wireGear(){const v=id=>($("#"+id)||{}).value||"",checked=n=>[...documen
  document.querySelectorAll("[data-delg]").forEach(b=>b.onclick=()=>twice(b,()=>{const g=S.customG[+b.dataset.delg];S.customG.splice(+b.dataset.delg,1);if(S.grinder===g.id)S.grinder=GRINDERS[0].id;save();VIEWS.setup()}));
 }
 
+Object.keys(VIEWS).forEach(k=>{const f=VIEWS[k];VIEWS[k]=(...a)=>{const r=f(...a);lockMe();return r}});
 go();
 if(!ACCOUNT.uid)showLogin();else cloudCheck();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

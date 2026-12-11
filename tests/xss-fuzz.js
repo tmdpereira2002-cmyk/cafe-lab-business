@@ -26,9 +26,15 @@ function stub({ uid, kind }) {
   window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
   const me = { uid, email: kind === 'owner' ? 'boss@example.com' : 'ana-abcd@staff.cafelab.invalid', kind, name: kind === 'owner' ? 'boss@example.com' : 'Ana', verified: true };
   const noop = async () => {};
+  // the staff list, the old team login and a barista's work log carry payloads too
+  const P = p => `"'><img src=x onerror="__hit('${p}')">`, now = Date.now(), day = new Date().toISOString().slice(0, 10);
+  const staff = { [uid]: { u: P('meta.u'), n: kind === 'owner' ? 'Ana' : P('meta.n'), at: now }, other: { u: P('meta.u2'), n: P('meta.n2'), at: now } };
+  const work = { v: 1, cafes: { c1: { log: [{ dose: 18, yield: 36, time: 28, taste: 0, grind: P('w.grind'), mode: P('w.mode'), at: new Date(now - 1000).toISOString(), day, ok: true, by: P('w.by') }],
+    clean: { day, t: { open0: { t: P('w.t'), at: now, by: P('w.tb') } } }, cleanW: { week: P('w.week'), t: {} }, quiz: { 1: now, [P('w.qk')]: now }, milk: [P('w.milk')] } } };
   window.CLB = new Proxy({
-    current: async () => me, access: async () => ({ ok: true, owner: kind === 'owner', team: null, staff: {}, code: 'abcd', members: [uid] }),
-    load: async () => null, watch: async () => () => {}, watchWork: async () => () => {}, transact: async () => null,
+    current: async () => me, access: async () => ({ ok: true, owner: kind === 'owner', team: { uid: 't', username: P('meta.team') }, staff, code: 'abcd', members: [uid, 'other'], v: 3 }),
+    load: async () => null, watch: async () => () => {}, transact: async () => null,
+    watchWork: async cb => { setTimeout(() => cb([{ uid: 'other', data: JSON.stringify(work), updatedAt: now }, { uid: 'stranger', data: JSON.stringify(work) }]), 50); return () => {}; },
   }, { get: (o, k) => k in o ? o[k] : noop });
   try { localStorage.setItem('clbTour:boss', '1'); localStorage.setItem('clbTour:trainee', '1'); localStorage.setItem('cafeLabBusinessInstallHide', '1'); } catch (e) {}
 }

@@ -28,6 +28,15 @@ service cloud.firestore {
             || (request.resource.data.members == resource.data.members
                 && request.resource.data.team == resource.data.team));
       allow delete: if signedIn() && request.auth.uid == resource.data.owner;
+      // Each staff login's own work log: only that login writes it, everyone in the café reads it.
+      match /work/{uid} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/bizCafes/$(cafe)).data.members;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && uid in get(/databases/$(database)/documents/bizCafes/$(cafe)).data.members
+          && uid in get(/databases/$(database)/documents/bizCafes/$(cafe)).data.staff;
+        allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == cafe);
+      }
     }
     // Which café a login belongs to. Each login can only read and write its own.
     match /bizUsers/{uid} {

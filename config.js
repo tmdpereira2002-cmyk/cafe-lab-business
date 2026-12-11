@@ -5,5 +5,10 @@ window.BICA_FIREBASE={
   projectId:"cafe-lab-6fd23",
   storageBucket:"cafe-lab-6fd23.firebasestorage.app",
   messagingSenderId:"979873187518",
-  appId:"1:979873187518:web:572333eebb7ab49762c0ef"
+  appId:"1:979873187518:web:572333eebb7ab49762c0ef",
+  // Staff logins are e-mail/password accounts at <username>@staffDomain. staff.cafelab.invalid can never
+  // receive mail (RFC 6761), so nobody can take over a staff login with "forgot password".
+  // Switch to "staff.cafelab.app" only once the owner owns cafelab.app and has published a null MX
+  // record for staff.cafelab.app (so it can't receive mail either). Old logins on the other domain keep working.
+  staffDomain:"staff.cafelab.invalid"
 };
