@@ -1333,19 +1333,25 @@ const myName=()=>{const s=(META.staff||{})[ACCOUNT.uid];return s&&typeof s.n==="
 try{delete S.pin;Object.keys(localStorage).forEach(k=>{if(k.startsWith("clbBossOK:"))localStorage.removeItem(k)})}catch(e){}
 if(ACCOUNT.uid&&!IS_OWNER){S.role="trainee";const rb=$("#roleBoss");if(rb&&rb.parentElement)rb.parentElement.hidden=true;
  if(IS_STAFF){S.me=myName();if(Array.isArray(S.staff)&&!S.staff.includes(S.me))S.staff.push(S.me)}}
-function authMsg(e){const c=(e&&e.code)||"";
- if(c.includes("email-already-in-use"))return loginT("That email or username is already in use. Sign in instead, or pick another one.","Dat e-mailadres of die gebruikersnaam is al in gebruik. Log in, of kies een andere.");
- if(c.includes("invalid-credential")||c.includes("wrong-password")||c.includes("user-not-found"))return loginT("Wrong email, username or password.","Verkeerd e-mailadres, gebruikersnaam of wachtwoord.");
- if(c.includes("invalid-email")||c.includes("missing-email"))return loginT("That email address doesn't look right.","Dat e-mailadres lijkt niet te kloppen.");
- if(c.includes("weak-password"))return loginT("The password needs at least 6 characters.","Het wachtwoord moet minstens 6 tekens hebben.");
- if(c.includes("operation-not-allowed"))return loginT("Accounts aren't switched on yet. The app owner has to enable sign-in in Firebase.","Accounts staan nog niet aan. De eigenaar van de app moet inloggen aanzetten in Firebase.");
+// Sign-in messages: the same wording whether or not an account exists, and never a raw Firebase code.
+function authMsg(e,ctx){const c=String((e&&e.code)||"");
+ const wrong=()=>T3("Wrong username, e-mail or password.","Verkeerde gebruikersnaam, e-mailadres of wachtwoord.","Nome de utilizador, e-mail ou palavra-passe errados.");
+ if(/invalid-credential|wrong-password|user-not-found|invalid-login|user-mismatch/.test(c))return wrong();
+ if(c.includes("email-already-in-use"))return T3("We couldn't create a café with that e-mail. If you already have an account, sign in or reset your password.","We konden geen café maken met dat e-mailadres. Heb je al een account? Log dan in of stel je wachtwoord opnieuw in.","Não foi possível criar um café com esse e-mail. Se já tens conta, entra ou repõe a palavra-passe.");
+ if(c.includes("invalid-email")||c.includes("missing-email"))return ctx==="in"?wrong():T3("That e-mail address doesn't look right.","Dat e-mailadres lijkt niet te kloppen.","Esse e-mail não parece estar certo.");
+ if(c.includes("weak-password")||c.includes("password-does-not-meet"))return T3("Choose a longer password: at least 10 characters for managers, 8 for staff.","Kies een langer wachtwoord: minstens 10 tekens voor managers, 8 voor personeel.","Escolhe uma palavra-passe mais longa: pelo menos 10 caracteres para gerentes, 8 para o pessoal.");
+ if(c.includes("requires-recent-login"))return T3("For your safety, sign out, sign in again and repeat this.","Log voor de zekerheid uit, log opnieuw in en probeer het nog eens.","Por segurança, sai, volta a entrar e repete.");
+ if(c.includes("user-disabled"))return T3("This login can't be used any more. Ask your manager.","Deze login kan niet meer gebruikt worden. Vraag het je manager.","Este login já não pode ser usado. Fala com o teu gerente.");
+ if(c.includes("staff-no-reset"))return T3("Staff logins can't be reset by e-mail. Ask your manager for a new login.","Personeelslogins kun je niet via e-mail herstellen. Vraag je manager om een nieuwe login.","Os logins do pessoal não se repõem por e-mail. Pede ao teu gerente um login novo.");
+ if(c.includes("unverified"))return T3("Confirm your e-mail address first: open the link we sent you.","Bevestig eerst je e-mailadres: open de link die we je stuurden.","Confirma primeiro o teu e-mail: abre o link que te enviámos.");
+ if(c.includes("operation-not-allowed")||c.includes("no-config"))return T3("Sign-in isn't available right now. Try again later.","Inloggen is nu niet beschikbaar. Probeer het later opnieuw.","Entrar não está disponível agora. Tenta mais tarde.");
  if(c.includes("network-request-failed")||c.includes("offline")||c.includes("unavailable"))return loginT("No internet connection. Connect once to sign in; after that the app also works offline.","Geen internetverbinding. Maak één keer verbinding om in te loggen; daarna werkt de app ook offline.");
  if(c.includes("too-many-requests"))return loginT("Too many tries. Wait a few minutes and try again.","Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.");
  if(c.includes("removed")||c.includes("no-cafe")||c.includes("permission"))return T3("This login no longer has access to a café. Ask your manager.","Deze login heeft geen toegang meer tot een café. Vraag het je manager.","Este login já não tem acesso a um café. Fala com o teu gerente.");
  if(c.includes("too-many-staff"))return T3("You have 30 staff logins, the most a café can have. Remove one you no longer need first.","Je hebt 30 personeelslogins, het maximum voor een café. Verwijder eerst een login die je niet meer nodig hebt.","Tens 30 logins de pessoal, o máximo por café. Remove primeiro um que já não precisas.");
  if(c.includes("name-taken")||c.includes("bad-name"))return T3("Use a different name, for example with the first letter of the surname.","Gebruik een andere naam, bijvoorbeeld met de eerste letter van de achternaam.","Usa outro nome, por exemplo com a primeira letra do apelido.");
  if(c.includes("not-owner"))return T3("Only the manager can do this.","Alleen de manager kan dit doen.","Só o gerente pode fazer isto.");
- return loginT("Something went wrong. Try again.","Er ging iets mis. Probeer het opnieuw.")+(c?` (${c})`:"")}
+ return loginT("Something went wrong. Try again.","Er ging iets mis. Probeer het opnieuw.")}
 function cloudReady(){return new Promise((res,rej)=>{let n=0;const t=setInterval(()=>{if(window.CLB){clearInterval(t);res(window.CLB)}else if(++n>100){clearInterval(t);rej(Object.assign(new Error("no cloud"),{code:"network-request-failed"}))}},100)})}
 // After sign-in: check this login may enter its café (a new manager's café is made once their
 // e-mail is verified), then bring the café to this phone. Returns "verify" while the e-mail isn't verified.
@@ -1394,7 +1400,7 @@ function showLogin(note){
   <form id="lgForm" novalidate style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
    <label class="field"><span>${mode==="in"?T3("Username or manager e-mail","Gebruikersnaam of e-mail van de manager","Nome de utilizador ou e-mail do gerente"):loginT("Your email","Je e-mailadres")}</span><input id="lgUser" ${mode==="up"?'type="email" autocomplete="email"':'autocomplete="username"'} autocapitalize="none" spellcheck="false" placeholder="${mode==="in"?T3("e.g. ana-k3f9x","bijv. ana-k3f9x","p. ex. ana-k3f9x"):loginT("you@example.com","jij@voorbeeld.nl")}"></label>
    <label class="field"><span>${loginT("Password","Wachtwoord")}</span><input id="lgPass" type="password" autocomplete="${mode==="in"?"current-password":"new-password"}"></label>
-   ${mode==="up"?`<label class="field"><span>${loginT("Password again","Wachtwoord nogmaals")}</span><input id="lgPass2" type="password" autocomplete="new-password"></label><p class="hint" style="margin:0">${loginT("At least 6 characters. You can reset it later by email.","Minstens 6 tekens. Je kunt het later via e-mail opnieuw instellen.")}</p>`:""}
+   ${mode==="up"?`<label class="field"><span>${loginT("Password again","Wachtwoord nogmaals")}</span><input id="lgPass2" type="password" autocomplete="new-password"></label><p class="hint" style="margin:0">${T3("At least 10 characters. You can reset it later by e-mail.","Minstens 10 tekens. Je kunt het later via e-mail opnieuw instellen.","Pelo menos 10 caracteres. Podes repô-la mais tarde por e-mail.")}</p>`:""}
    <p class="hint badT" id="lgErr" role="alert" hidden></p><p class="hint ok" id="lgOk" role="status" hidden></p>
    <button class="btn" type="submit" id="lgGo">${mode==="in"?loginT("Sign in","Inloggen"):loginT("Create café","Café aanmaken")}</button>
    ${mode==="in"?`<button type="button" class="linkBtn rListEd" id="lgForgot" style="align-self:center">${loginT("Manager: forgot your password?","Manager: wachtwoord vergeten?")}</button>`:""}
@@ -1403,15 +1409,18 @@ function showLogin(note){
   el.querySelectorAll("[data-lglang]").forEach(b=>b.onclick=()=>{S.lang=b.dataset.lglang;paint()});
   const err=$("#lgErr"),okEl=$("#lgOk"),go=$("#lgGo");
   const fail=m=>{okEl.hidden=true;err.textContent=m;err.hidden=false;go.disabled=false;go.textContent=mode==="in"?loginT("Sign in","Inloggen"):loginT("Create café","Café aanmaken")};
-  const fg=$("#lgForgot");if(fg)fg.onclick=async()=>{const u=$("#lgUser").value.trim();err.hidden=true;if(!u.includes("@"))return fail(T3("Type your manager e-mail above first. Baristas: ask your manager, who can make you a new login.","Typ eerst hierboven je e-mailadres als manager. Barista's: vraag het je manager, die een nieuwe login voor je kan maken.","Escreve primeiro acima o teu e-mail de gerente. Baristas: fala com o teu gerente, que te pode criar um login novo."));
-   try{const C=await cloudReady();await C.resetPassword(u);okEl.textContent=loginT("If that email has a café, a reset link is on its way.","Als dat e-mailadres een café heeft, is er een herstellink onderweg.");okEl.hidden=false}catch(x){fail(authMsg(x))}};
+  const fg=$("#lgForgot");if(fg)fg.onclick=async()=>{const u=$("#lgUser").value.trim();err.hidden=true;okEl.hidden=true;
+   if(!u.includes("@"))return fail(T3("Type your manager e-mail above first. Baristas: ask your manager, who can make you a new login.","Typ eerst hierboven je e-mailadres als manager. Barista's: vraag het je manager, die een nieuwe login voor je kan maken.","Escreve primeiro acima o teu e-mail de gerente. Baristas: fala com o teu gerente, que te pode criar um login novo."));
+   const sent=()=>{okEl.textContent=T3("If that e-mail belongs to a manager account, a reset link is on its way.","Als dat e-mailadres bij een manageraccount hoort, is er een herstellink onderweg.","Se esse e-mail pertencer a uma conta de gerente, vai a caminho um link para repor a palavra-passe.");okEl.hidden=false};
+   try{const C=await cloudReady();await C.resetPassword(u);sent()}catch(x){const c=String(x&&x.code||"");if(/user-not-found|invalid-credential/.test(c))sent();else fail(authMsg(x))}};
   $("#lgForm").onsubmit=async e=>{e.preventDefault();const u=$("#lgUser").value.trim(),pw=$("#lgPass").value;err.hidden=true;okEl.hidden=true;
    if(mode==="up"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u))return fail(loginT("That email address doesn't look right.","Dat e-mailadres lijkt niet te kloppen."));
    if(mode==="in"&&!u.includes("@")&&!/^[a-z0-9._-]{3,40}$/i.test(u))return fail(T3("Type your username or your manager e-mail.","Typ je gebruikersnaam of je e-mailadres als manager.","Escreve o teu nome de utilizador ou o teu e-mail de gerente."));
-   if(pw.length<6)return fail(loginT("The password needs at least 6 characters.","Het wachtwoord moet minstens 6 tekens hebben."));
+   if(!pw)return fail(T3("Type your password.","Typ je wachtwoord.","Escreve a tua palavra-passe."));
+   if(mode==="up"&&pw.length<10)return fail(T3("Choose a password of at least 10 characters.","Kies een wachtwoord van minstens 10 tekens.","Escolhe uma palavra-passe com pelo menos 10 caracteres."));
    if(mode==="up"&&pw!==$("#lgPass2").value)return fail(loginT("The two passwords are not the same.","De twee wachtwoorden zijn niet hetzelfde."));
    go.disabled=true;go.textContent=loginT("One moment…","Even geduld…");
-   try{const C=await cloudReady();const acc=mode==="in"?await C.signIn(u,pw):await C.signUpOwner(u,pw);if(await finishLogin(acc)==="verify"){vAcc=acc;mode="verify";paint()}}catch(x){fail(authMsg(x))}};
+   try{const C=await cloudReady();const acc=mode==="in"?await C.signIn(u,pw):await C.signUpOwner(u,pw);if(await finishLogin(acc)==="verify"){vAcc=acc;mode="verify";paint()}}catch(x){fail(authMsg(x,mode))}};
   setTimeout(()=>{const f=$("#lgUser");f&&f.focus()},50)};
  paint();
  // a manager who signed up but hasn't confirmed the e-mail yet comes back to the "check your e-mail" step
