@@ -292,11 +292,13 @@ window.CLB = {
     await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
     const id = await myCafe();
     if (id === u.uid) {
-      for (const w of (await getDocs(collection(db, 'bizCafes', id, 'work'))).docs) await deleteDoc(w.ref);
-      // every staff (and old team) login's pointer to this café; their sign-in accounts go at their next sign-in
       const c = await getDoc(cafeRef(id)), d = c.exists() ? c.data() : {};
       const logins = new Set([...(d.members || []), ...Object.keys(d.staff || {}), ...(d.team && d.team.uid ? [d.team.uid] : [])]);
       logins.delete(u.uid);
+      // first take every other login out, so no open app can write a work log again while the café is deleted
+      if (c.exists()) await updateDoc(cafeRef(id), { members: [u.uid], staff: {} });
+      for (const w of (await getDocs(collection(db, 'bizCafes', id, 'work'))).docs) await deleteDoc(w.ref);
+      // every staff (and old team) login's pointer to this café; their sign-in accounts go at their next sign-in
       for (const x of logins) { try { await deleteDoc(doc(db, 'bizUsers', x)); } catch (e) { /* not ours or gone */ } }
       await deleteDoc(cafeRef(id));
     }

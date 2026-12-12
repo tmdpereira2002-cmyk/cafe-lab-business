@@ -245,7 +245,11 @@ async function run(BROWSER, base) {
     ok(await A.p.waitForSelector('#delErr:not([hidden])', { timeout: 20000 }).then(() => true, () => false), 'delete café: a wrong password is refused');
     await A.p.fill('#delPw', 'manager-pass-1'); await keepCsp(A); await A.p.click('#delGo');
     ok(await atGate(A.p) && /deleted/.test(await gateNote(A.p)), 'delete café: ' + await gateNote(A.p));
-    ok(!(await readDoc('bizCafes/' + ownerUid)) && !(await readDoc(`bizCafes/${ownerUid}/work/${anaUid}`)) && !(await readDoc('bizUsers/' + ownerUid)) && !(await readDoc('bizUsers/' + anaUid)), 'the café, its work logs and every pointer are gone');
+    {
+      const left = [];
+      for (const p of ['bizCafes/' + ownerUid, `bizCafes/${ownerUid}/work/${anaUid}`, 'bizUsers/' + ownerUid, 'bizUsers/' + anaUid]) if (await readDoc(p)) left.push(p.replace(ownerUid, 'manager').replace(anaUid, 'ana'));
+      ok(!left.length, 'the café, its work logs and every pointer are gone' + (left.length ? ' (left: ' + left.join(', ') + ')' : ''));
+    }
     ok(!(await userEmails()).includes('boss@example.com'), 'the manager\'s sign-in account is gone');
     ok(await A.p.evaluate(() => !Object.keys(localStorage).some(k => /^(clb(Active|Sync|Meta|Own)|cafeWork)/.test(k))), 'the manager\'s phone is cleared');
     ok(await atGate(B.p), 'Ana\'s open session is signed out: ' + await gateNote(B.p));
