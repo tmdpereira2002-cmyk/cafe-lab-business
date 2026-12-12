@@ -37,7 +37,7 @@ function stub({ uid, kind }) {
     current: async () => me, access: async () => ({ ok: true, owner: kind === 'owner', team: { uid: 't', username: P('meta.team') }, staff, code: 'abcd', members: [uid, 'other'], v: 3 }),
     load: async () => null, watch: async () => () => {}, transact: async () => null,
     watchWork: async cb => { setTimeout(() => cb([{ uid: 'other', data: JSON.stringify(work), updatedAt: now }, { uid: 'stranger', data: JSON.stringify(work) }]), 50); return () => {}; },
-  }, { get: (o, k) => k in o ? o[k] : noop });
+  }, { get: (o, k) => k in o ? o[k] : k === 'then' ? undefined : noop }); // not a promise: cloudReady() resolves with it
   try { localStorage.setItem('clbTour:boss', '1'); localStorage.setItem('clbTour:trainee', '1'); localStorage.setItem('cafeLabBusinessInstallHide', '1'); } catch (e) {}
 }
 
@@ -116,6 +116,10 @@ function poison(state, numbers) {
       }, role);
       await page.waitForTimeout(100);
     }
+    // the poisoned server data must really have arrived (staff list and team login from access(), a colleague's work log)
+    const arrived = await page.evaluate(kind => { S.role = kind === 'owner' ? 'boss' : 'trainee'; S.section = kind === 'owner' ? 'setup' : 'account'; go();
+      const t = document.body.textContent; return { meta: t.includes(kind === 'owner' ? "__hit('meta.u')" : "__hit('meta.n')"), team: kind !== 'owner' || t.includes("__hit('meta.team')"), work: WORKS.some(w => w.uid === 'other') }; }, kind);
+    if (!arrived.meta || !arrived.team || !arrived.work) { failures++; console.log(`FAIL ${kind}${numbers ? ' (numbers too)' : ''}: the stub's server data never reached the app`, arrived); }
     const hits = await page.evaluate(() => window.__hits);
     const errs = await page.evaluate(() => window.__err || []);
     const csp = await page.evaluate(() => window.__csp);

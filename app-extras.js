@@ -24,3 +24,14 @@ window.clbErase=async function(){
  try{Object.keys(localStorage).forEach(k=>{if(/^(clb|cafeWork|cafeLabBusiness)/.test(k)||(/^firestore_/.test(k)&&k.indexOf("clb")>=0))localStorage.removeItem(k)})}catch(e){}
  try{sessionStorage.removeItem("clbNote")}catch(e){}
 };
+/* If the app couldn't start (for example because data saved on this device is damaged), offer a way out. */
+(function(){if(window.__clbOK||window.top!==window.self)return;
+ const l=String(navigator.language||"en").slice(0,2).toLowerCase(),T2=(en,nl,pt)=>l==="nl"?nl:l==="pt"?pt:en;
+ const box=document.createElement("div");box.className="panel";box.id="startFail";box.setAttribute("role","alert");box.style.margin="16px";
+ const h=document.createElement("h2");h.textContent=T2("Café Lab Business couldn't start","Café Lab Business kon niet starten","O Café Lab Business não conseguiu arrancar");
+ const p=document.createElement("p");p.textContent=T2("Some data saved on this device may be damaged. Erasing it fixes this: your café stays safe in your account and comes back when you sign in again.","Er zijn misschien beschadigde gegevens op dit apparaat bewaard. Wis ze om dit op te lossen: je café blijft veilig in je account en komt terug als je opnieuw inlogt.","Alguns dados guardados neste aparelho podem estar danificados. Apagá-los resolve isto: o teu café fica seguro na tua conta e volta quando entrares outra vez.");
+ const b=document.createElement("button");b.type="button";b.className="btn";b.id="startErase";b.textContent=T2("Erase data on this device","Gegevens op dit apparaat wissen","Apagar os dados deste aparelho");
+ b.addEventListener("click",async()=>{b.disabled=true;try{await window.clbErase()}catch(e){}location.reload()});
+ const r=document.createElement("button");r.type="button";r.className="ghost";r.textContent=T2("Try again","Opnieuw proberen","Tentar outra vez");r.addEventListener("click",()=>location.reload());
+ const row=document.createElement("div");row.className="row";row.append(b,r);box.append(h,p,row);
+ const gate=document.getElementById("loginGate");if(gate)gate.remove();document.body.classList.remove("gated");document.body.prepend(box)})();
