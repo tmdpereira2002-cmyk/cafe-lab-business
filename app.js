@@ -45,6 +45,10 @@ function fixShot(e){if(!isO(e))return null;SHOT_NUM.forEach(k=>numField(e,k));["
 function fixTicks(t,kn){t=cObj(t);if(kn in t)t[kn]=cStr(t[kn],"",12);
  Object.keys(t).forEach(k=>{if(k===kn)return;const v=t[k];if(!isO(v)){delete t[k];return}const at=cNum(v.at,0);t[k]=v.off===true?{off:true,at}:{...v,t:cStr(v.t,"",8),by:cStr(v.by,"",60),at}});return t}
 function fixPeople(o,val){o=cObj(o);Object.keys(o).forEach(n=>{if(!isO(o[n])){delete o[n];return}const m=o[n];Object.keys(m).forEach(k=>{const v=val(m[k]);if(v===undefined)delete m[k];else m[k]=v})});return o}
+// The daily shot log keeps 60 days, at most 120 shots per login and 400 others, so staff work logs (or a busy
+// café) can never push the café document over its size limit.
+function pruneLog(l){const t=new Date(Date.now()-60*864e5),cut=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0"),n={};
+ return (Array.isArray(l)?l:[]).filter(e=>e&&typeof e==="object"&&String(e.day||"")>=cut).reverse().filter(e=>{const k=typeof e.u==="string"?e.u:"";n[k]=(n[k]||0)+1;return n[k]<=(k?120:400)}).reverse()}
 function fixCafe(c){c=cObj(c);
  ["cafe","machine","grinder"].forEach(k=>{c[k]=cStr(c[k],"",200)});if("me" in c)c.me=cStr(c.me,"",60);
  if("coffee" in c){c.coffee=cObj(c.coffee);c.coffee.house=cStr(c.coffee.house);c.coffee.decaf=cStr(c.coffee.decaf)}
@@ -65,7 +69,7 @@ function fixCafe(c){c=cObj(c);
  if("routines" in c){c.routines=cArr(c.routines).filter(isO).map((r,i)=>({...r,id:cStr(r.id,"r"+i,60),name:cTxt(r.name),weekly:r.weekly===true,
    items:cArr(r.items).filter(isO).map((it,j)=>{const o={...it,id:cStr(it.id,"i"+i+"_"+j,60),t:cTxt(it.t)};if("dial" in o&&o.dial!==true&&o.dial!=="full")delete o.dial;return o})}))}
  if("filter" in c){const f=cObj(c.filter);boolField(f,"on");strField(f,"brewer",60);strField(f,"grinder",60);c.filter=f}
- if("dial" in c){const d=cObj(c.dial);["log","full","history"].forEach(k=>{if(k in d)d[k]=cArr(d[k]).map(fixShot).filter(Boolean)});
+ if("dial" in c){const d=cObj(c.dial);["log","full","history"].forEach(k=>{if(k in d)d[k]=cArr(d[k]).map(fixShot).filter(Boolean)});if("log" in d)d.log=pruneLog(d.log);
    if("house" in d)d.house=d.house===null?null:fixShot(d.house);if("target" in d){d.target=cObj(d.target);["dose","yield","lo","hi"].forEach(k=>numField(d.target,k))}
    ["sps","every"].forEach(k=>numField(d,k));strField(d,"lastGrind",60);c.dial=d}
  if("tamper" in c){const t=cObj(c.tamper);strField(t,"model",60);numField(t,"kg");c.tamper=t}
@@ -745,7 +749,7 @@ VIEWS.dial=()=>{S.dial=S.dial||{log:[]};const full=S.role==="boss"&&S.dialMode==
  $("#dLog").onclick=()=>{const x={dose:num($("#dDose").value),yield:num($("#dYield").value),time:num($("#dTime").value),taste,grind:$("#dGrind").value.trim()};
   if(![x.dose,x.yield,x.time].every(n=>isFinite(n)&&n>0)||taste==null){$("#dOut").innerHTML=`<p class="badT">${T3("Fill in dose, yield and time, and pick how it tastes.","Vul dosis, opbrengst en tijd in, en kies hoe hij smaakt.","Preenche dose, rendimento e tempo, e escolhe o sabor.")}</p>`;return}
   if(!boss&&!(S.me&&S.staff.includes(S.me))&&S.staff.length){$("#dOut").innerHTML=`<p class="badT">${T3("Choose your name first, so the boss knows who dialled in.","Kies eerst je naam, zodat de baas weet wie heeft ingesteld.","Escolhe primeiro o teu nome, para o patrão saber quem afinou.")}</p>`;return}
-  if($("#dTamp"))x.tamper=num($("#dTamp").value);const a=dialAdviceDaily(x),now=new Date();S.dial.log=(S.dial.log||[]).filter(e=>e.day>=dayKey(now.getTime()-60*864e5));
+  if($("#dTamp"))x.tamper=num($("#dTamp").value);const a=dialAdviceDaily(x),now=new Date();S.dial.log=pruneLog(S.dial.log);
   S.dial.log.push({...x,mode:"daily",at:now.toISOString(),day:dayKey(now),by:boss?T3("manager","manager","gerente"):S.me||"",ok:a.ok,...(IS_STAFF?{u:ACCOUNT.uid}:{})});S.dial.lastGrind=x.grind;if(isFinite(x.tamper)&&x.tamper>0)S.tamper={...(S.tamper||{}),kg:x.tamper};save();
   if(a.ok)toast(T3("Espresso ready for service ✓","Espresso klaar voor service ✓","Espresso pronto para o serviço ✓"));
   VIEWS.dial();$("#dOut").innerHTML=`<div class="dialAdv ${a.ok?"good":""}"><h3>${a.ok?"✓ "+T3("Ready for service","Klaar voor service","Pronto para o serviço"):T3("Next shot","Volgende shot","Próxima extração")}</h3><ol>${a.out.map(t=>`<li>${t}</li>`).join("")}</ol>${a.ok?"":`<p class="hint">${T3("Change one thing, then log the next shot.","Verander één ding en log dan de volgende shot.","Muda uma coisa e regista a extração seguinte.")}</p>`}</div>`;$("#dOut").scrollIntoView({block:"center"})}};
@@ -1559,7 +1563,8 @@ const atOf=v=>v&&typeof v==="object"?(v.at||0):(v?1:0);
 function mTicks(a,b){const da=pk(a.day||a.week),db=pk(b.day||b.week);if(da!==db)return da>db?a:b;const o={...b};Object.keys(a).forEach(k=>{if(k==="day"||k==="week")return;if(!(k in o)||atOf(a[k])>=atOf(o[k]))o[k]=a[k]});return o}
 function mOr(a,b){const o=JSON.parse(JSON.stringify(b||{}));Object.entries(a||{}).forEach(([n,m])=>{o[n]=o[n]||{};Object.entries(m||{}).forEach(([k,v])=>{if(v)o[n][k]=v})});return o}
 function mUnion(a,b){const o=JSON.parse(JSON.stringify(b||{}));Object.entries(a||{}).forEach(([n,l])=>{o[n]=[...new Set([...(o[n]||[]),...(l||[])])]});return o}
-const byAt=(x,y)=>{const m=new Map();[...(x||[]),...(y||[])].forEach(e=>m.set(e.at,e));return [...m.values()].sort((p,q)=>p.at<q.at?-1:1)};
+// entries are keyed by login and time, so a login can never replace another login's entry by reusing its time
+const byAt=(x,y)=>{const m=new Map();[...(x||[]),...(y||[])].forEach(e=>{if(e&&e.at)m.set((typeof e.u==="string"?e.u:"")+"|"+e.at,e)});return [...m.values()].sort((p,q)=>p.at<q.at?-1:1)};
 function mDial(a,b){const o={...b,...a};o.log=byAt(a.log,b.log);o.full=byAt(a.full,b.full);o.history=byAt(a.history,b.history);const ha=a.house,hb=b.house;o.house=!ha?hb:!hb?ha:(ha.at>=hb.at?ha:hb);if(o.house===hb&&hb&&b.target)o.target=b.target;return o}
 function mMax(a,b){const o=JSON.parse(JSON.stringify(b||{}));Object.entries(a||{}).forEach(([n,m])=>{o[n]=o[n]||{};Object.entries(m||{}).forEach(([k,v])=>{if(typeof v==="number"&&!(o[n][k]>=v))o[n][k]=v})});return o}
 const MERGE_C={clean:mTicks,cleanW:mTicks,quiz:mOr,milkSeen:mUnion,dial:mDial,signAt:mMax};
@@ -1586,13 +1591,18 @@ function redraw(){const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SEL
  if(typing||dlgOpen||acctBusy||document.getElementById("loginGate")){redrawLater=true;return}redrawLater=false;const y=scrollY;try{renderMenu();(own(VIEWS,S.section)||VIEWS.setup)()}catch(e){viewFailed(e)}scrollTo(0,y)}
 document.addEventListener("focusout",()=>{if(redrawLater)setTimeout(()=>{if(redrawLater)redraw()},300)});
 $("#dlg").addEventListener("close",()=>{if(redrawLater)setTimeout(redraw,50)});
-const docFields=m=>({data:JSON.stringify({doc:m.doc,ts:m.ts}),by:DEV,updatedAt:(lastWrite=Date.now()),v:3});
+// never send more than the rules accept (900,000 characters): drop the oldest daily shots until it fits
+const docFields=m=>{let data=JSON.stringify({doc:m.doc,ts:m.ts});
+ for(let i=0;data.length>850000&&i<12;i++){Object.values(m.doc.cafes||{}).forEach(c=>{if(c&&c.dial&&Array.isArray(c.dial.log))c.dial.log=c.dial.log.slice(Math.ceil(c.dial.log.length/3))});data=JSON.stringify({doc:m.doc,ts:m.ts})}
+ return {data,by:DEV,updatedAt:(lastWrite=Date.now()),v:3}};
 let pushT=null,pushing=false,again=false;
 function cloudSave(){if(!ACCOUNT.uid||!IS_OWNER)return;clearTimeout(pushT);pushT=setTimeout(push,700)}
 async function push(){if(pushing){again=true;return}pushing=true;syncState="saving";paintSync();
  try{const C=await cloudReady();const local=snapDoc();stamp(local);let m=null;
   try{await C.transact(cur=>{const R=parseRemote(cur);m=R?mergeDocs(local,SYNC.ts,R.doc,R.ts):{doc:local,ts:{...SYNC.ts}};return docFields(m)})}
-  catch(e){if(e&&e.code==="permission-denied"){pushing=false;return lostAccess()}m=SYNC.base?mergeDocs(local,SYNC.ts,SYNC.base,{}):{doc:local,ts:{...SYNC.ts}};try{await C.put(docFields(m))}catch(x){}syncState=navigator.onLine?"error":"offline"}
+  catch(e){if(e&&e.code==="permission-denied"){let gone=!IS_OWNER;if(IS_OWNER){try{const a=await C.access();gone=!!a&&!a.ok&&["removed","no-cafe","signed-out"].includes(a.reason)}catch(x){}}
+    if(gone){pushing=false;return lostAccess()}
+    pushing=false;syncState="error";paintSync();toast(T3("The café couldn't be saved online. Your changes stay on this phone.","Het café kon niet online worden opgeslagen. Je wijzigingen blijven op deze telefoon.","Não foi possível guardar o café online. As tuas alterações ficam neste telemóvel."));return}m=SYNC.base?mergeDocs(local,SYNC.ts,SYNC.base,{}):{doc:local,ts:{...SYNC.ts}};try{await C.put(docFields(m))}catch(x){}syncState=navigator.onLine?"error":"offline"}
   // anything changed on this phone while the save was on its way must win over the saved copy
   if(m){const cur=snapDoc(),changed=JSON.stringify(cur)!==JSON.stringify(local);SYNC={base:m.doc,ts:{...m.ts}};if(changed){stamp(cur,local);const m2=mergeDocs(cur,SYNC.ts,m.doc,m.ts);SYNC.ts=m2.ts;keepSync();applyDoc(m2.doc);again=true}else{keepSync();applyDoc(m.doc)}}if(syncState==="saving")syncState="ok"}catch(e){syncState=navigator.onLine?"error":"offline"}
  pushing=false;paintSync();if(again){again=false;push()}}
@@ -1620,7 +1630,7 @@ function overlayWork(d,works,names){works.forEach(w=>{const name=names[w.uid];if
   Object.entries(x.cafes).forEach(([id,wc])=>{const c=own(d.cafes,id);if(!isO(c)||!isO(wc))return;
    if(!Array.isArray(c.staff))c.staff=[];if(!c.staff.includes(name))c.staff.push(name);
    const shots=(Array.isArray(wc.log)?wc.log:[]).slice(-300).map(cleanShot).filter(Boolean).map(e=>({...e,by:name,u:w.uid}));
-   if(shots.length){c.dial=c.dial&&typeof c.dial==="object"?c.dial:{log:[]};c.dial.log=byAt(c.dial.log,shots);
+   if(shots.length){c.dial=c.dial&&typeof c.dial==="object"?c.dial:{log:[]};c.dial.log=pruneLog(byAt(c.dial.log,shots));
     const newest=[...(c.dial.log||[]),...(c.dial.full||[])].reduce((a,e)=>e&&(!a||e.at>a.at)?e:a,null);
     if(newest&&newest.u===w.uid){if(newest.grind)c.dial.lastGrind=newest.grind;if(newest.tamper>0)c.tamper={...(c.tamper||{}),kg:newest.tamper}}}
    [["clean","day",DAY_RX],["cleanW","week",WEEK_RX]].forEach(([k,kn,rx])=>{const t=cleanTicks(wc[k],kn,rx);if(!t)return;

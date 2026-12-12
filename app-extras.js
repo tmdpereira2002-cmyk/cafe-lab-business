@@ -12,7 +12,7 @@ window.clbErase=async function(){
  let names=[];try{if(indexedDB.databases)names=(await indexedDB.databases()).map(d=>d&&d.name).filter(Boolean)}catch(e){}
  const pid=(window.BICA_FIREBASE||{}).projectId,ours=new Set(names.filter(n=>n.indexOf("firestore/clb/")===0));if(pid)ours.add("firestore/clb/"+pid+"/main");
  for(const n of ours)await del(n);
- await del("firebase-heartbeat-database");
+ // (firebase-heartbeat-database is shared with the home app and holds no café data: leave it)
  // the sign-in store is shared with the home app: remove this app's entries, and the store itself once it is empty
  const left=await new Promise(res=>{let q;try{q=indexedDB.open("firebaseLocalStorageDb")}catch(e){return res(-1)}
   q.onupgradeneeded=()=>{try{q.transaction.abort()}catch(e){}};q.onerror=q.onblocked=()=>res(-1);

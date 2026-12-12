@@ -115,7 +115,12 @@ async function run(BROWSER, base) {
     await A.p.fill('#lgUser', 'boss@example.com'); await A.p.fill('#lgPass', 'short'); await A.p.fill('#lgPass2', 'short'); await A.p.click('#lgGo');
     ok(/10/.test(await loginError(A.p)), 'sign-up: a password under 10 characters is refused');
     await A.p.fill('#lgPass', 'manager-pass-1'); await A.p.fill('#lgPass2', 'manager-pass-1'); await A.p.click('#lgGo');
-    must(await A.p.waitForSelector('#vDone', { timeout: 30000 }).then(() => true, () => false), 'sign-up: the e-mail check screen appears');
+    {
+      const shown = await A.p.waitForSelector('#vDone', { timeout: 30000 }).then(() => true, () => false);
+      // if this ever fails, say what the page showed (CI once timed out here, once, in Chromium)
+      if (!shown) console.log('     sign-up page state:', JSON.stringify(await A.p.evaluate(() => ({ err: document.getElementById('lgErr')?.textContent, errShown: !document.getElementById('lgErr')?.hidden, go: document.getElementById('lgGo')?.textContent, disabled: document.getElementById('lgGo')?.disabled, cloud: !!window.CLB }))));
+      must(shown, 'sign-up: the e-mail check screen appears');
+    }
     const ownerUid = (await emulator.users()).find(u => u.email === 'boss@example.com').localId;
     {
       const t = await idToken('boss@example.com', 'manager-pass-1');

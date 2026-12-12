@@ -12,6 +12,9 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
   `innerHTML` or an attribute. Only `L()`/`T()`/`T3()` texts written in the code may go in unescaped.
 - **Lookups use `own(table, key)`**, never `table[key]`, when the key comes from data (so keys like
   `constructor` or `__proto__` can't reach the prototype).
+- **Work logs:** merged shots are keyed by login and time (`byAt`), the daily log is bounded (`pruneLog`), and
+  `docFields` keeps every café save under the rules' size limit. A refused save only signs someone out when
+  `access()` confirms the login lost the café.
 - **Stored or synced data never bricks the app.** New fields get a type check in `fixCafe()`/`fixState()`
   (and `parseRemote()` for server data). `npm run test:chaos` must still pass.
 - **No inline scripts or handlers.** No `<script>` blocks, `onclick="…"`, `javascript:` URLs, `eval` or
@@ -39,6 +42,6 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - `npm run build`: rebuild `cloud.js` from `src/cloud.js`.
 - `npm test`: Firestore rules tests (starts the Firestore emulator).
 - `npm run e2e`: end-to-end test in Chromium and WebKit (starts the Auth and Firestore emulators).
-- `npm run test:xss`, `npm run test:chaos`, `npm run test:sw`: HTML-injection fuzz, damaged-data test,
-  service-worker test (offline, no emulators). `E2E_BROWSER=webkit` runs them in Safari's engine.
+- `npm run test:xss`, `npm run test:chaos`, `npm run test:sw`, `npm run test:worklog`: HTML-injection fuzz,
+  damaged-data test, service-worker test, work-log merge and café size limits (offline, no emulators). `E2E_BROWSER=webkit` runs them in Safari's engine.
 - Emulator ports (firebase.json): Firestore 8181, Auth 9199, hub 4410, logging 4510, UI off.
