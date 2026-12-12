@@ -23,11 +23,11 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import {
   initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence, connectAuthEmulator,
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail,
-  sendEmailVerification, reload, signOut,
+  sendEmailVerification, reload, signOut, reauthenticateWithCredential, EmailAuthProvider, deleteUser,
 } from 'firebase/auth';
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager, connectFirestoreEmulator,
-  doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, runTransaction, serverTimestamp,
+  doc, collection, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, runTransaction, serverTimestamp,
   arrayUnion, arrayRemove, deleteField, terminate, clearIndexedDbPersistence,
 } from 'firebase/firestore';
 
@@ -160,7 +160,8 @@ window.CLB = {
   async wipeLocal() {
     await start(); cafeId = null;
     try { await signOut(auth); } catch (e) { /* already signed out */ }
-    try { await terminate(db); await clearIndexedDbPersistence(db); } catch (e) { /* nothing stored */ }
+    try { await terminate(db); } catch (e) { /* already stopped */ }
+    try { await clearIndexedDbPersistence(db); } catch (e) { /* nothing stored */ }
   },
   // Can this login open its café? {ok, owner, reason, ...meta}
   async access() {
@@ -245,6 +246,74 @@ window.CLB = {
     if (!uid || uid === id) throw err('bad-uid');
     await updateDoc(cafeRef(id), { members: arrayRemove(uid), ['staff.' + uid]: deleteField() });
     try { await deleteDoc(workRef(id, uid)); } catch (e) { /* nothing to delete */ }
+    // its pointer to this café too; the sign-in account itself is deleted at its next sign-in (deleteIfRemoved)
+    try { await deleteDoc(doc(db, 'bizUsers', uid)); } catch (e) { /* already gone */ }
+  },
+  // Staff or old team login: if the café no longer has this login (checked on the server, never from the
+  // offline copy), delete its pointer and the sign-in account itself. Managers are never deleted this way.
+  // Returns true when the login was deleted; false when it still belongs to a café, or when unsure.
+  async deleteIfRemoved() {
+    await start(); const u = auth.currentUser;
+    if (!u || info(u).kind === 'owner') return false;
+    let gone = false;
+    try {
+      const p = await getDocFromServer(doc(db, 'bizUsers', u.uid)), c = p.exists() ? p.data().cafe : null;
+      if (typeof c !== 'string' || !c) gone = true;
+      else {
+        try { const s = await getDocFromServer(cafeRef(c)); gone = !s.exists() || !(s.data().members || []).includes(u.uid); }
+        catch (e) { if (e.code === 'permission-denied') gone = true; else throw e; }
+      }
+    } catch (e) { return false; }
+    if (!gone) return false;
+    try { await deleteDoc(doc(db, 'bizUsers', u.uid)); } catch (e) { /* none */ }
+    try { await deleteUser(u); cafeId = null; return true; } catch (e) { return false; }
+  },
+  // Everything stored for this login, as plain JSON: the café (manager) or this login's own work (staff),
+  // plus the account itself. Used for "Download café data".
+  async exportData() {
+    await start(); const u = me(), id = await myCafe();
+    const plain = v => v && typeof v.toDate === 'function' ? v.toDate().toISOString() : Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)])) : v;
+    const parse = d => { if (d && typeof d.data === 'string') { try { return { ...d, data: JSON.parse(d.data) }; } catch (e) { /* keep as text */ } } return d; };
+    const out = { app: 'Café Lab Business', format: 1, exportedAt: new Date().toISOString(),
+      account: { uid: u.uid, email: u.email, emailVerified: u.emailVerified, created: u.metadata.creationTime || null, lastSignIn: u.metadata.lastSignInTime || null, kind: info(u).kind } };
+    const p = await getDoc(doc(db, 'bizUsers', u.uid)); out.login = p.exists() ? p.data() : null;
+    if (id && id === u.uid) {
+      const c = await getDoc(cafeRef(id)); out.cafe = c.exists() ? plain(parse(c.data())) : null;
+      out.staffWork = (await getDocs(collection(db, 'bizCafes', id, 'work'))).docs.map(d => ({ login: d.id, ...plain(parse(d.data())) }));
+    } else if (id) {
+      try { const w = await getDoc(workRef(id, u.uid)); out.myWork = w.exists() ? plain(parse(w.data())) : null; } catch (e) { out.myWork = null; }
+    }
+    return out;
+  },
+  // Manager: delete the café (with every staff work log) and the manager's own account. Staff logins
+  // lose access at once; their accounts are removed by the clean-up described in README.md.
+  async deleteCafeAndAccount(pw) {
+    await start(); const u = me();
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
+    const id = await myCafe();
+    if (id === u.uid) {
+      for (const w of (await getDocs(collection(db, 'bizCafes', id, 'work'))).docs) await deleteDoc(w.ref);
+      // every staff (and old team) login's pointer to this café; their sign-in accounts go at their next sign-in
+      const c = await getDoc(cafeRef(id)), d = c.exists() ? c.data() : {};
+      const logins = new Set([...(d.members || []), ...Object.keys(d.staff || {}), ...(d.team && d.team.uid ? [d.team.uid] : [])]);
+      logins.delete(u.uid);
+      for (const x of logins) { try { await deleteDoc(doc(db, 'bizUsers', x)); } catch (e) { /* not ours or gone */ } }
+      await deleteDoc(cafeRef(id));
+    }
+    await deleteDoc(doc(db, 'bizUsers', u.uid));
+    await deleteUser(u); cafeId = null;
+  },
+  // Staff: leave the café and delete this login (its work log and the login itself).
+  async deleteMyLogin(pw) {
+    await start(); const u = me();
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
+    const id = await myCafe();
+    if (id && id !== u.uid) {
+      try { await deleteDoc(workRef(id, u.uid)); } catch (e) { /* none */ }
+      try { await updateDoc(cafeRef(id), { members: arrayRemove(u.uid), ['staff.' + u.uid]: deleteField() }); } catch (e) { /* already removed */ }
+    }
+    await deleteDoc(doc(db, 'bizUsers', u.uid));
+    await deleteUser(u); cafeId = null;
   },
   // Manager: retire the old shared team login
   async removeTeamLogin() {
@@ -253,5 +322,6 @@ window.CLB = {
     const f = { team: deleteField() };
     if (t && t !== id) f.members = arrayRemove(t);
     await updateDoc(cafeRef(id), f);
+    if (t && t !== id) { try { await deleteDoc(doc(db, 'bizUsers', t)); } catch (e) { /* already gone */ } }
   },
 };
