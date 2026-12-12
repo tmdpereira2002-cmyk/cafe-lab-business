@@ -1358,7 +1358,7 @@ VIEWS.know=()=>{
 function stashCafe(){if(!S.cafes)return;const c={};PER_CAFE.forEach(k=>{if(S[k]!==undefined)c[k]=S[k]});S.cafes[S.cur]=JSON.parse(JSON.stringify(c))}
 function ensureCafeDefaults(){
  if(!S.machine)S.machine="lm-linea-pb";if(!S.grinder)S.grinder="mk-e65s";if(S.cafe==null)S.cafe="";
- if(!Array.isArray(S.staff))S.staff=[];["signoff","quiz","clean","costs","plan"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});
+ if(!Array.isArray(S.staff))S.staff=[];["signoff","quiz","clean","costs","plan"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(!isO(S.dial))S.dial={log:[]};
  if(!Array.isArray(S.menu)){S.menu=DEFAULT_MENU.map(fromTpl);S.menuVer=2}
  if(!S.filter||typeof S.filter!=="object")S.filter={on:false,brewer:"moccamaster",grinder:"ek43"};if(!S.coffee||typeof S.coffee!=="object")S.coffee={house:"",decaf:""};
  if(!S.opts)S.opts=DEF_OPTS();if(!Array.isArray(S.routines))S.routines=defRoutines();
@@ -1455,7 +1455,8 @@ async function finishLogin(acc){
  const key="cafeWork:"+acc.uid,mine=(()=>{try{return JSON.parse(localStorage.getItem(key)||"null")}catch(e){return null}})()||{};
  const meName=kind==="staff"?(((a.staff||{})[acc.uid]||{}).n||acc.name):(mine.me||"");
  try{
-  if(remote&&remote.data){const d=JSON.parse(remote.data),ids=Object.keys(d.doc.cafes||{}),cur=ids.includes(mine.cur)?mine.cur:ids[0];
+  const R=parseRemote(remote); // also reads the old single-field (json) documents
+  if(R){const d={doc:R.doc,ts:R.ts},ids=Object.keys(d.doc.cafes||{}),cur=ids.includes(mine.cur)?mine.cur:ids[0];
    const st={...d.doc.g,cafes:d.doc.cafes,cur,lang:mine.lang||S.lang,me:meName,role:own?(mine.role||"boss"):"trainee"};delete st.pin;
    if(cur&&d.doc.cafes[cur])Object.assign(st,JSON.parse(JSON.stringify(d.doc.cafes[cur])),{me:meName});Object.values(st.cafes||{}).forEach(c=>{delete c.me});
    localStorage.setItem(key,JSON.stringify(st));localStorage.setItem("clbSync:"+acc.uid,JSON.stringify({base:d.doc,ts:d.ts||{}}))}
