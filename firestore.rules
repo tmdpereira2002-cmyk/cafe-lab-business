@@ -115,7 +115,10 @@ service cloud.firestore {
     }
     // Which café a login belongs to. Each login reads and writes only its own.
     match /bizUsers/{uid} {
-      allow get, delete: if signedIn() && request.auth.uid == uid;
+      allow get: if signedIn() && request.auth.uid == uid;
+      // the login itself, or the manager of the café it points to (when removing a staff or old team login)
+      allow delete: if signedIn() && (request.auth.uid == uid
+        || (resource.data.cafe == request.auth.uid && resource.data.kind in ['staff', 'team']));
       allow list: if false;
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['cafe', 'kind'])

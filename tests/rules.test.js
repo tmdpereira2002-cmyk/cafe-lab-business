@@ -234,6 +234,17 @@ describe('Business: bizUsers and bizAccounts', () => {
     await assertFails(getDocs(collection(as(ANA), 'bizUsers')));
     await assertSucceeds(deleteDoc(doc(as(ANA), 'bizUsers', ANA)));
   });
+  test('the manager deletes the pointer of a staff login of their café, nobody else\'s', async () => {
+    await admin(async db => {
+      await setDoc(doc(db, 'bizUsers', 'm2'), { cafe: 'm2', kind: 'owner' });
+      await setDoc(doc(db, 'bizUsers', 'n3'), { cafe: 'm2', kind: 'staff' });
+    });
+    await assertFails(deleteDoc(doc(as(OWNER), 'bizUsers', 'm2')));   // another manager
+    await assertFails(deleteDoc(doc(as(OWNER), 'bizUsers', 'n3')));   // staff of another café
+    await assertFails(deleteDoc(doc(as(BO), 'bizUsers', ANA)));       // a colleague
+    await assertFails(getDoc(doc(as(OWNER), 'bizUsers', ANA)));       // delete only, no reading
+    await assertSucceeds(deleteDoc(doc(as(OWNER), 'bizUsers', ANA)));
+  });
   test('the early bizAccounts collection is closed', async () => {
     await assertFails(getDoc(doc(as(ANA), 'bizAccounts', ANA)));
     await assertFails(setDoc(doc(as(ANA), 'bizAccounts', ANA), { a: 1 }));
