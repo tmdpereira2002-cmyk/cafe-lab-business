@@ -9,7 +9,8 @@
     "test": "firebase emulators:exec --config firebase.json --project demo-cafelab-biz --only firestore \"node --test tests/rules.test.js\"",
     "e2e": "node tests/e2e.js",
     "test:xss": "node tests/xss-fuzz.js",
-    "test:sw": "node tests/sw.js"
+    "test:sw": "node tests/sw.js",
+    "test:chaos": "node tests/chaos.js"
   },
   "dependencies": {
     "firebase": "13.5.0"
