@@ -42,7 +42,8 @@ srv.listen(0, '127.0.0.1', async () => {
   const offline = on => BROWSER === 'webkit' ? (down = on) : ctx.setOffline(on);
   await offline(true);
   await page.reload();
-  ok(await rel() === 'B' && await page.evaluate(() => typeof VIEWS === 'object' && !!document.querySelector('#view')), 'offline: the app opens from the cache');
+  const appUp = () => page.waitForFunction(() => typeof VIEWS === 'object' && !!document.querySelector('#view'), null, { timeout: 8000 }).then(() => true, () => false);
+  { const up = await appUp(), r = await rel().catch(e => 'error ' + e.message.slice(0, 80)); ok(up && r === 'B', `offline: the app opens from the cache (release ${r}, app ${up ? 'up' : 'not up: ' + (await page.evaluate(() => document.body ? document.body.innerText.slice(0, 120) : 'no body').catch(e => e.message.slice(0, 80)))})`); }
   await offline(false);
   hang = true; release = 'C';
   const t0 = Date.now();
