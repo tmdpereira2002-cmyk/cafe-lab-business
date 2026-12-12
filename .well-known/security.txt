@@ -1,0 +1,10 @@
+# Security contact for Café Lab Business, following RFC 9116.
+# Replace every [PLACEHOLDER] before publishing, and renew "Expires" before that date.
+# Note: on a GitHub Pages project site this file is served below the repository path
+# (/<repository>/.well-known/security.txt), not at the domain root where RFC 9116 expects it.
+# It works as intended once the app is served from its own domain.
+Contact: mailto:[SECURITY EMAIL]
+Expires: 2027-11-11T23:00:00.000Z
+Preferred-Languages: en, nl, pt
+Policy: https://[BUSINESS-DOMAIN]/SECURITY.md
+Canonical: https://[BUSINESS-DOMAIN]/.well-known/security.txt
