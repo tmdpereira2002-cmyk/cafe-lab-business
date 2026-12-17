@@ -1530,7 +1530,8 @@ function showLogin(note){
    if(mode==="up"&&pw!==$("#lgPass2").value)return fail(loginT("The two passwords are not the same.","De twee wachtwoorden zijn niet hetzelfde."));
    go.disabled=true;go.textContent=loginT("One moment…","Even geduld…");
    try{const C=await cloudReady();const acc=mode==="in"?await C.signIn(u,pw):await C.signUpOwner(u,pw);if(await finishLogin(acc)==="verify"){vAcc=acc;mode="verify";paint()}}catch(x){fail(authMsg(x,mode))}};
-  setTimeout(()=>{const f=$("#lgUser");f&&f.focus()},50)};
+  // put the cursor in the first field, unless the person is already typing in another one
+  setTimeout(()=>{const f=$("#lgUser"),a=document.activeElement;if(f&&(!a||a===document.body||!el.contains(a)))f.focus()},50)};
  paint();
  // a manager who signed up but hasn't confirmed the e-mail yet comes back to the "check your e-mail" step
  cloudReady().then(C=>C.current()).then(u=>{if(u&&u.kind==="owner"&&!u.verified&&mode==="in"){vAcc=u;mode="verify";paint()}}).catch(()=>{})}
