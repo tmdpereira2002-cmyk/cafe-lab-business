@@ -77,7 +77,13 @@ const css=`
  .mgA .phaseA{animation:mgHi 8s step-end infinite}.mgA .phaseB{animation:mgLo 8s step-end infinite}
  .mgA .foamUp{transform-box:fill-box;transform-origin:50% 100%;animation:mgFoamUp 1.6s cubic-bezier(.2,.8,.2,1) both}
 }
+@media (prefers-reduced-motion:no-preference){
+ .mgA .arrowDn{animation:mgArrowDn 1.8s ease-in-out infinite}
+ .mgA .spinArrow{transform-box:view-box;transform-origin:124px 98px;animation:mgSpinArrow 2.2s ease-in-out infinite}
+}
 @media (prefers-reduced-motion:reduce){.mgA .streamLo,.mgA .whiteDot{display:none}}
+@keyframes mgArrowDn{0%{opacity:0;transform:translateY(-6px)}30%,70%{opacity:1}100%{opacity:0;transform:translateY(8px)}}
+@keyframes mgSpinArrow{0%{opacity:0;transform:rotate(-22deg)}25%,70%{opacity:1}100%{opacity:0;transform:rotate(26deg)}}
 @keyframes mgCarton{0%{opacity:1}55%{opacity:1}75%,100%{opacity:0}}
 @keyframes mgStreamA{0%,50%{transform:scaleY(1);opacity:1}62%,100%{transform:scaleY(0);opacity:0}}
 @keyframes mgKnob{0%{transform:none}25%,70%{transform:rotate(90deg)}90%,100%{transform:none}}
@@ -101,127 +107,154 @@ const css=`
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
-// ---------- illustrations: one style for every step (viewBox 320 × 200) ----------
+// ---------- illustrations: one hand for every step (viewBox 360 × 200) ----------
 // Labels sit in boxes ("lbl") with a pointer line; drawings that labels must not cover carry the class "ob".
-const MILK="#f3e8d8",MILK2="#e6d4bb",FOAM="#fffbf4",ESP="#3b2416",CREMA="#b9783e";
+const MILK="#FBF5EA",MILK2="#EADBC3",FOAM="#FFFDF8",ESP="#3A2216",CREMA="#C88B4E",CREMA2="#E5B57E",ST1="#59616C",ST2="#8A929E",ST3="#C6CCD4",ST4="#F4F6F8",COLD="#4F8FD6",HOT="#D9573A";
 let uid=0;
 const CW=6.0,LH=13; // estimated width of one character and line height of label text (10.5px, semibold)
 function lbl(x,y,lines,to,o={}){lines=lines.flatMap(l=>String(l).split("|")); // box at x,y (o.right: x is the right edge); pointer to "to" [x,y]
  const w=Math.ceil(Math.max(...lines.map(l=>l.length))*CW)+16,h=lines.length*LH+9,X=o.right?x-w:x;
- const tone=o.tone||"",fill=tone==="good"?"#e3f1e1":tone==="bad"?"#fbe4dd":"var(--surface)",stroke=tone==="good"?"#3d7a4c":tone==="bad"?"#c4472b":"var(--line)";
- let lead="";if(to){const cx=Math.max(X,Math.min(X+w,to[0])),cy=Math.max(y,Math.min(y+h,to[1]));lead=`<path d="M${cx} ${cy}L${to[0]} ${to[1]}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2" opacity=".55"/><circle cx="${to[0]}" cy="${to[1]}" r="2.6" fill="var(--crema)" stroke="var(--surface)" stroke-width="1"/>`}
- return `<g class="lblWrap${o.cls?" "+o.cls:""}" data-to="${to?to.join(","):""}">${lead}<g class="lbl" data-right="${o.right?x:""}"><rect x="${X}" y="${y}" width="${w}" height="${h}" rx="7" fill="${fill}" stroke="${stroke}"/>${lines.map((l,i)=>`<text x="${X+8}" y="${y+15+i*LH}"${i===0&&o.bold!==false?' font-weight="700"':""}${tone?` style="fill:${tone==="good"?"#1f5130":"#8a2410"}"`:""}>${l}</text>`).join("")}</g></g>`}
-const panel=()=>`<rect x="1" y="1" width="358" height="198" rx="16" fill="var(--sunk,#efe5da)"/><path d="M14 184H346" stroke="var(--line)" stroke-width="2" stroke-linecap="round"/>`;
-// stainless jug: rim from (x,y), width w, body height h; milk level as y inside; extras drawn inside the clip
-function jug(x,y,w,h,level,inside="",o={}){if(o.flip){const cx=x+w/2;return `<g transform="translate(${2*cx} 0) scale(-1 1)">${jug(x,y,w,h,level,inside,{...o,flip:0})}</g>`}const id="j"+(++uid),b=y+h,inset=w*0.08;
- const body=`M${x} ${y}H${x+w}L${x+w-inset} ${b-8}Q${x+w-inset} ${b} ${x+w-inset-8} ${b}H${x+inset+8}Q${x+inset} ${b} ${x+inset} ${b-8}Z`;
- return `<defs><linearGradient id="${id}s" x1="0" x2="1"><stop offset="0" stop-color="#9aa0a8"/><stop offset=".35" stop-color="#eef0f3"/><stop offset=".6" stop-color="#c3c8ce"/><stop offset="1" stop-color="#8d939b"/></linearGradient><clipPath id="${id}c"><path d="${body}"/></clipPath>
- <linearGradient id="${id}m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${FOAM}"/><stop offset=".12" stop-color="${MILK}"/><stop offset="1" stop-color="${MILK2}"/></linearGradient></defs>
- <g class="ob"><path d="M${x+w-2} ${y+h*0.16}C${x+w+w*0.32} ${y+h*0.12} ${x+w+w*0.32} ${y+h*0.62} ${x+w-inset+2} ${y+h*0.66}" fill="none" stroke="#8d939b" stroke-width="${Math.max(5,w*0.07)}" stroke-linecap="round"/>
- <path d="${body}" fill="url(#${id}s)"/><g clip-path="url(#${id}c)"><path d="${body}" fill="#7d838b" opacity=".18"/>${level!=null?`<g class="${o.milkCls||""}"><rect x="${x-4}" y="${level}" width="${w+8}" height="${b-level+4}" fill="url(#${id}m)"/></g>`:""}${inside}</g>
- <path d="M${x} ${y}L${x-w*0.14} ${y-w*0.07}L${x+w*0.06} ${y-1}" fill="url(#${id}s)" stroke="#7d838b" stroke-width="1.2" stroke-linejoin="round"/>
- <path d="${body}" fill="none" stroke="#5f656d" stroke-width="1.6"/><path d="M${x+w*0.18} ${y+6}L${x+w*0.24} ${b-12}" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/><path d="M${x} ${y}H${x+w}" stroke="#5f656d" stroke-width="2.4" stroke-linecap="round"/></g>`}
-// espresso machine corner (top right) and steam wand ending at the tip
-function machine(knob=""){return `<g class="ob"><rect x="272" y="-6" width="96" height="42" rx="8" fill="#3a3f45"/><rect x="272" y="30" width="96" height="6" fill="#2a2e33"/><circle cx="336" cy="15" r="9" fill="#d8dbe0" stroke="#2a2e33" stroke-width="1.5"/><g class="${knob}"><path d="M336 15V7" stroke="#c4472b" stroke-width="2.6" stroke-linecap="round"/></g></g>`}
-function wand(tx,ty,from=[302,36]){const id="w"+(++uid);return `<defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="#8d939b"/><stop offset=".5" stop-color="#f1f3f5"/><stop offset="1" stop-color="#8d939b"/></linearGradient></defs><g class="ob"><path d="M${from[0]} ${from[1]}L${tx} ${ty}" stroke="#5f656d" stroke-width="8.5" stroke-linecap="round"/><path d="M${from[0]} ${from[1]}L${tx} ${ty}" stroke="url(#${id})" stroke-width="6" stroke-linecap="round"/><circle cx="${from[0]}" cy="${from[1]}" r="6" fill="#d8dbe0" stroke="#5f656d" stroke-width="1.5"/><circle cx="${tx}" cy="${ty}" r="3.6" fill="#2a2e33"/></g>`}
-function phases(cur,L){const P=[L("stretch"),L("texture"),L("stop")];return `<g class="ob">${P.map((p,i)=>`<rect x="${14+i*112}" y="187" width="108" height="11" rx="5.5" fill="${i===cur?"var(--crema)":"var(--line)"}"/><text x="${68+i*112}" y="195.5" text-anchor="middle" class="ph${i===cur?" on":""}">${i+1}. ${p}</text>`).join("")}</g>`}
-const svg=(inner,h=200)=>{const id="pc"+(++uid);return `<svg viewBox="0 0 360 ${h}" role="img"><defs><clipPath id="${id}"><rect x="1" y="1" width="358" height="${h-2}" rx="16"/></clipPath></defs><g clip-path="url(#${id})">${inner}</g></svg>`};
+ const tone=o.tone||"",fill=tone==="good"?"#E2F2E6":tone==="bad"?"#FBE5DE":"var(--surface)",stroke=tone==="good"?"#2B7A4B":tone==="bad"?"#CF4327":"var(--line)";
+ let lead="";if(to){const cx=Math.max(X,Math.min(X+w,to[0])),cy=Math.max(y,Math.min(y+h,to[1]));lead=`<path d="M${cx} ${cy}L${to[0]} ${to[1]}" stroke="var(--crema)" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1 3.2" opacity=".9"/><circle cx="${to[0]}" cy="${to[1]}" r="3.4" fill="var(--crema)" stroke="var(--surface)" stroke-width="1.6"/>`}
+ return `<g class="lblWrap${o.cls?" "+o.cls:""}" data-to="${to?to.join(","):""}">${lead}<g class="lbl" data-right="${o.right?x:""}"><rect x="${X}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="${stroke}"${tone?"":' filter="url(#mgLift)"'}/>${lines.map((l,i)=>`<text x="${X+8}" y="${y+15+i*LH}"${i===0&&o.bold!==false?' font-weight="700"':""}${tone?` style="fill:${tone==="good"?"#1C5130":"#8A2410"}"`:""}>${l}</text>`).join("")}</g></g>`}
+const DEFS=`<defs>
+ <linearGradient id="mgBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--surface)"/><stop offset="1" style="stop-color:var(--sunk)"/></linearGradient>
+ <linearGradient id="mgSteel" x1="0" x2="1"><stop offset="0" stop-color="${ST2}"/><stop offset=".16" stop-color="${ST3}"/><stop offset=".4" stop-color="${ST4}"/><stop offset=".62" stop-color="${ST3}"/><stop offset=".86" stop-color="${ST2}"/><stop offset="1" stop-color="#737B87"/></linearGradient>
+ <linearGradient id="mgSteelV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ST4}"/><stop offset=".5" stop-color="${ST3}"/><stop offset="1" stop-color="${ST2}"/></linearGradient>
+ <linearGradient id="mgIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8D95A1"/><stop offset=".5" stop-color="#B4BBC5"/><stop offset="1" stop-color="#C9CFD7"/></linearGradient>
+ <linearGradient id="mgMilk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${FOAM}"/><stop offset=".14" stop-color="${MILK}"/><stop offset="1" stop-color="${MILK2}"/></linearGradient>
+ <radialGradient id="mgTopMilk" cx=".42" cy=".4" r=".7"><stop offset="0" stop-color="${FOAM}"/><stop offset=".7" stop-color="${MILK}"/><stop offset="1" stop-color="${MILK2}"/></radialGradient>
+ <linearGradient id="mgDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A515B"/><stop offset="1" stop-color="#23272D"/></linearGradient>
+ <linearGradient id="mgEsp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6A4126"/><stop offset="1" stop-color="${ESP}"/></linearGradient>
+ <linearGradient id="mgCup" x1="0" x2="1"><stop offset="0" stop-color="#E4E8ED"/><stop offset=".3" stop-color="#FFFFFF"/><stop offset=".75" stop-color="#F3F5F7"/><stop offset="1" stop-color="#D5DAE1"/></linearGradient>
+ <filter id="mgSoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter>
+ <filter id="mgLift" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#17120F" flood-opacity=".14"/></filter>
+</defs>`;
+const shadow=(cx,rx,y=180)=>`<ellipse cx="${cx}" cy="${y}" rx="${rx}" ry="5" fill="#17120F" opacity=".16" filter="url(#mgSoft)"/>`;
+const panel=()=>`<rect x="0" y="0" width="360" height="200" fill="url(#mgBg)"/><path d="M0 180H360V200H0z" style="fill:var(--line)" opacity=".55"/><path d="M0 180H360" stroke="#17120F" stroke-opacity=".1"/>`;
+// stainless jug in cross-section: rim from (x,y), width w, height h; milk level as y inside; extras are drawn inside the clip
+function jug(x,y,w,h,level,inside="",o={}){if(o.flip){const cx=x+w/2;return `<g transform="translate(${2*cx} 0) scale(-1 1)">${jug(x,y,w,h,level,inside,{...o,flip:0})}</g>`}
+ const id="j"+(++uid),b=y+h,f=w*0.035,r=Math.min(13,w*0.15),sw=Math.max(4.5,w*0.055);
+ const wall=`M${x} ${y}L${x-f} ${b-r}Q${x-f} ${b} ${x-f+r} ${b}H${x+w+f-r}Q${x+w+f} ${b} ${x+w+f} ${b-r}L${x+w} ${y}`,body=wall+"Z";
+ const hx=x+w,hd=`M${hx+1} ${y+h*0.15}C${hx+w*0.4} ${y+h*0.07} ${hx+w*0.4} ${y+h*0.68} ${hx+f*0.7} ${y+h*0.7}`;
+ const spout=`M${x+w*0.06} ${y}L${x-w*0.17} ${y-w*0.055}Q${x-w*0.2} ${y-w*0.02} ${x-w*0.15} ${y+w*0.03}L${x-f*0.35} ${y+h*0.2}Z`;
+ const ww=w+2*f+16,wx=x-f-8;
+ return `<defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>
+ <g class="ob"><path d="${hd}" fill="none" stroke="${ST1}" stroke-width="${sw+3.2}" stroke-linecap="round"/><path d="${hd}" fill="none" stroke="url(#mgSteelV)" stroke-width="${sw+1.2}" stroke-linecap="round"/><path d="${hd}" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".65" transform="translate(-1.2 -.6)"/>
+ <path d="${spout}" fill="url(#mgSteelV)" stroke="${ST1}" stroke-width="1.2" stroke-linejoin="round"/>
+ <path d="${body}" fill="url(#mgIn)"/><g clip-path="url(#${id})"><rect x="${wx}" y="${y}" width="${ww}" height="9" fill="#17120F" opacity=".1"/>
+ ${level!=null?`<g class="${o.milkCls||""}"><path d="M${wx} ${level}q${ww/4} -2.6 ${ww/2} 0t${ww/2} 0V${b+6}H${wx}Z" fill="url(#mgMilk)"/><path d="M${wx} ${level+1.2}q${ww/4} -2.6 ${ww/2} 0t${ww/2} 0" fill="none" stroke="${FOAM}" stroke-width="3.4"/></g>`:""}${inside}
+ <rect x="${x+w*0.13}" y="${y+7}" width="${Math.max(3,w*0.045)}" height="${h-20}" rx="2" fill="#fff" opacity=".28"/></g>
+ <path d="${wall}" fill="none" stroke="${ST1}" stroke-width="${sw+2}" stroke-linecap="round" stroke-linejoin="round"/><path d="${wall}" fill="none" stroke="url(#mgSteel)" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/></g>`}
+// espresso machine corner (top right) with its steam knob, and a steam wand that ends at the tip
+function machine(knob=""){return `<g class="ob"><path d="M262 -4H364V40a6 6 0 0 1-6 6H268a6 6 0 0 1-6-6z" fill="url(#mgDark)"/><rect x="262" y="38" width="102" height="8" rx="3" fill="url(#mgSteelV)"/><rect x="272" y="8" width="34" height="5" rx="2.5" fill="#fff" opacity=".12"/>
+ <circle cx="334" cy="18" r="12.5" fill="#1B1E22"/><circle cx="334" cy="18" r="10" fill="url(#mgSteelV)" stroke="${ST1}" stroke-width="1"/><g class="${knob}" style="transform-origin:334px 18px"><rect x="332.4" y="9.5" width="3.2" height="9" rx="1.6" fill="${HOT}"/></g></g>`}
+function wand(tx,ty,from=[302,42]){const dx=tx-from[0],dy=ty-from[1],n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n,nx=tx-ux*11,ny=ty-uy*11,px=-uy,py=ux;
+ return `<g class="ob"><path d="M${from[0]} ${from[1]}L${tx} ${ty}" stroke="${ST1}" stroke-width="9" stroke-linecap="round"/><path d="M${from[0]} ${from[1]}L${tx} ${ty}" stroke="${ST3}" stroke-width="6.6" stroke-linecap="round"/><path d="M${from[0]+px*1.6} ${from[1]+py*1.6}L${nx+px*1.6} ${ny+py*1.6}" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+ <circle cx="${from[0]}" cy="${from[1]}" r="7" fill="url(#mgSteelV)" stroke="${ST1}" stroke-width="1.2"/>
+ <path d="M${nx} ${ny}L${tx} ${ty}" stroke="#2B3037" stroke-width="10.5" stroke-linecap="round"/><path d="M${nx+px*2} ${ny+py*2}L${tx+px*2-ux} ${ty+py*2-uy}" stroke="#6B7480" stroke-width="1.6" stroke-linecap="round"/></g>`}
+const puff=(x,y,r,c="")=>`<circle class="puff ${c}" cx="${x}" cy="${y}" r="${r}" fill="#D5E0EC" stroke="#9FB0C4" stroke-width="1" opacity=".95" filter="url(#mgSoft)"/>`;
+function phases(cur,L){const P=[L("stretch"),L("texture"),L("stop")];return `<g class="ob">${P.map((p,i)=>`<rect x="${14+i*112}" y="184" width="108" height="13" rx="6.5" ${i===cur?'fill="var(--crema)"':'style="fill:var(--surface)" stroke="var(--line)"'}/><text x="${68+i*112}" y="193.6" text-anchor="middle" class="ph${i===cur?" on":""}">${i+1}. ${p}</text>`).join("")}</g>`}
+const svg=(inner,h=200)=>{const id="pc"+(++uid);return `<svg viewBox="0 0 360 ${h}" role="img">${DEFS}<defs><clipPath id="${id}"><rect x="0" y="0" width="360" height="${h}" rx="18"/></clipPath></defs><g clip-path="url(#${id})">${inner}</g></svg>`};
+// a jug seen from above: steel rim, spout to the right, handle to the left
+const topJug=(cx,cy,r,inner="")=>`<g class="ob"><rect x="${cx-r-17}" y="${cy-5.5}" width="20" height="11" rx="5.5" fill="url(#mgSteelV)" stroke="${ST1}" stroke-width="1.2"/><path d="M${cx+r-5} ${cy-12}L${cx+r+13} ${cy}L${cx+r-5} ${cy+12}Z" fill="url(#mgSteelV)" stroke="${ST1}" stroke-width="1.2" stroke-linejoin="round"/>
+ <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#mgTopMilk)"/>${inner}<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${ST1}" stroke-width="6.5"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="url(#mgSteel)" stroke-width="4.5"/></g>`;
 const DRAW=[
  // 1. cold milk to the bottom of the spout
- L=>svg(`${panel()}${jug(132,74,96,104,98,"",{milkCls:"fillIn"})}
-  <g class="pourC ob"><g transform="translate(162 6) rotate(28)"><rect x="0" y="0" width="34" height="46" rx="3" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/><path d="M0 0L17 -12L34 0" fill="#e9eef5" stroke="var(--ink)" stroke-width="1.5"/><rect x="5" y="14" width="24" height="16" rx="2" fill="#5b9bd5"/></g></g>
-  <rect class="streamA" x="179" y="54" width="4" height="44" rx="2" fill="${MILK}"/>
-  <path d="M116 98H244" stroke="var(--crema)" stroke-width="1.6" stroke-dasharray="5 4"/>
-  ${lbl(10,80,[L("fillA"),L("fillB")],[116,98])}
-  <g class="ob"><rect x="300" y="60" width="12" height="54" rx="6" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><rect x="303" y="86" width="6" height="22" rx="3" fill="#5b9bd5"/><circle cx="306" cy="116" r="9" fill="#5b9bd5" stroke="var(--ink)" stroke-width="1.5"/></g>
-  ${lbl(346,134,[L("coldA"),L("coldB")],[306,124],{right:true})}`),
+ L=>svg(`${panel()}${shadow(180,62)}${jug(132,74,96,104,98,"",{milkCls:"fillIn"})}
+  <g class="pourC ob"><g transform="translate(166 4) rotate(30)"><path d="M0 8L17 -8L34 8V50a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z" fill="#FDFDFB" stroke="${ST2}" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 8H34" stroke="${ST3}" stroke-width="1.2"/><rect x="0" y="20" width="34" height="19" fill="${COLD}"/><path d="M17 23.500c3 3.6 4.6 5.7 4.6 7.600a4.6 4.6 0 0 1-9.2 0c0-1.9 1.6-4 4.6-7.600z" fill="#fff"/><path d="M0 8L17 -8L34 8" fill="#EEF2F6" stroke="${ST2}" stroke-width="1.2" stroke-linejoin="round"/></g></g>
+  <rect class="streamA" x="178" y="52" width="5" height="48" rx="2.5" fill="${MILK}" stroke="${MILK2}" stroke-width=".6"/>
+  <path d="M112 98H250" stroke="var(--crema)" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round"/>
+  ${lbl(10,80,[L("fillA"),L("fillB")],[114,98])}
+  <g class="ob"><rect x="299" y="56" width="14" height="60" rx="7" fill="#fff" stroke="${ST2}" stroke-width="1.4"/><rect x="303.5" y="88" width="5" height="26" rx="2.5" fill="${COLD}"/><circle cx="306" cy="120" r="10.5" fill="#fff" stroke="${ST2}" stroke-width="1.4"/><circle cx="306" cy="120" r="7" fill="${COLD}"/><path d="M316 66h5M316 76h3.500M316 86h5M316 96h3.5" stroke="${ST2}" stroke-width="1.2" stroke-linecap="round"/><circle cx="303.5" cy="117.5" r="1.8" fill="#fff" opacity=".7"/></g>
+  ${lbl(346,140,[L("coldA"),L("coldB")],[306,131],{right:true})}`),
  // 2. purge the wand into the drip tray
  L=>svg(`${panel()}${machine("knobT")}${wand(196,112)}
-  <g class="ob"><rect x="124" y="166" width="150" height="12" rx="3" fill="#5f656d"/>${Array.from({length:13},(_,i)=>`<rect x="${130+i*11}" y="168" width="6" height="8" rx="1.5" fill="#2a2e33"/>`).join("")}</g>
-  <g><circle class="drip" cx="196" cy="122" r="2.6" fill="#7fb3e0"/><circle class="drip d2" cx="194" cy="122" r="2.2" fill="#7fb3e0"/>
-  <circle class="puff" cx="196" cy="136" r="12" fill="#fff" opacity=".9"/><circle class="puff p2" cx="186" cy="146" r="10" fill="#fff" opacity=".9"/><circle class="puff p3" cx="206" cy="148" r="9" fill="#fff" opacity=".9"/></g>
-  ${lbl(10,58,[L("purgeA"),L("purgeB")],[188,124])}
-  ${lbl(10,130,[L("trayA")],[130,170])}
-  ${lbl(262,6,[L("knobA")],[328,15],{right:true})}`),
- // 3. tip position: side view with depth gauge, and seen from above
- L=>svg(`${panel()}
+  <g class="ob"><rect x="118" y="164" width="162" height="16" rx="5" fill="url(#mgDark)"/><rect x="122" y="162" width="154" height="6" rx="3" fill="url(#mgSteelV)" stroke="${ST1}" stroke-width=".8"/>${Array.from({length:12},(_,i)=>`<rect x="${128+i*12.2}" y="163.4" width="7" height="3.2" rx="1.6" fill="#2B3037"/>`).join("")}</g>
+  <g><path class="drip" d="M196 118c2.2 2.8 3.4 4.4 3.4 5.900a3.4 3.4 0 0 1-6.8 0c0-1.5 1.2-3.1 3.4-5.900z" fill="#6FB1EE"/><path class="drip d2" d="M191 121c1.7 2.2 2.6 3.4 2.6 4.600a2.6 2.6 0 0 1-5.2 0c0-1.2.9-2.4 2.6-4.600z" fill="#8CC2F3"/>
+  ${puff(196,138,13)}${puff(184,148,11,"p2")}${puff(208,150,10,"p3")}</g>
+  ${lbl(10,58,[L("purgeA"),L("purgeB")],[190,124])}
+  ${lbl(10,130,[L("trayA")],[128,166])}
+  ${lbl(256,54,[L("knobA")],[334,30],{right:true})}`),
+ // 3. tip position: side view with a depth gauge, and the jug seen from above
+ L=>svg(`${panel()}${shadow(90,56)}
   <g transform="rotate(-5 90 178)">${jug(42,86,92,90,108,"",{flip:1})}</g>
-  <g class="dip">${wand(115,114,[180,4])}</g>
-  <g class="ob"><path d="M74 108H88M74 116H88" stroke="var(--ink)" stroke-width="1.2"/><path d="M81 108V116" stroke="var(--crema)" stroke-width="2"/></g>
-  ${lbl(10,12,[L("depthA"),L("depthB")],[81,108])}
-  <g class="ob"><circle cx="282" cy="108" r="44" fill="url(#topM)" stroke="#5f656d" stroke-width="3"/><rect x="276" y="152" width="12" height="22" rx="5" fill="#8d939b"/><circle cx="282" cy="108" r="44" fill="none" stroke="#c3c8ce" stroke-width="6" opacity=".6"/><path d="M282 70V146M244 108H320" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3"/><path d="M272 66L282 52L292 66" fill="#8d939b" stroke="#5f656d" stroke-width="2" stroke-linejoin="round"/><path d="M282 56L268 92" stroke="#4a5058" stroke-width="5" stroke-linecap="round"/><circle class="pulse" cx="268" cy="94" r="6" fill="var(--crema)" stroke="#fff" stroke-width="2"/></g>
-  <defs><radialGradient id="topM"><stop offset="0" stop-color="${FOAM}"/><stop offset="1" stop-color="${MILK2}"/></radialGradient></defs>
-  
-  ${lbl(346,2,[L("threeA"),L("threeB")],[292,58],{right:true})}`),
- // 4. stretch: tip at the surface, milk grows, lower the jug, tss sound
- L=>svg(`${panel()}
-  <g class="lower">${jug(100,70,84,108,104,`<circle class="bub" cx="126" cy="108" r="2.8" fill="#fff" stroke="var(--line)"/><circle class="bub b2" cx="120" cy="111" r="2.2" fill="#fff" stroke="var(--line)"/><circle class="bub b3" cx="132" cy="112" r="2" fill="#fff" stroke="var(--line)"/>`,{milkCls:"grow",flip:1})}</g>
-  ${wand(160,104,[250,4])}
-  <g fill="none" stroke="var(--crema)" stroke-width="2.2" stroke-linecap="round"><path class="wave" d="M146 98q-6 -7 0 -14"/><path class="wave w2" d="M139 100q-10 -11 0 -22"/><path class="wave w3" d="M132 102q-14 -15 0 -30"/></g>
-  ${lbl(10,18,[L("tssA"),L("tssB")],[128,84])}
-  ${lbl(346,72,[L("lowerA"),L("lowerB")],[200,124],{right:true})}
+  <g class="dip">${wand(115,116,[182,4])}</g>
+  <g class="ob"><path d="M70 108.500H84M70 117.500H84" stroke="var(--ink)" stroke-width="1.3" stroke-linecap="round"/><path d="M77 109.500V116.5" stroke="var(--crema)" stroke-width="2.4" stroke-linecap="round"/></g>
+  ${lbl(10,12,[L("depthA"),L("depthB")],[77,108])}
+  ${topJug(280,110,42,`<path d="M280 74V146M244 110H316" stroke="${ST2}" stroke-width="1" stroke-dasharray="3 3" opacity=".7"/><path d="M324 98L300 104" stroke="${ST1}" stroke-width="7" stroke-linecap="round"/><path d="M324 98L300 104" stroke="${ST3}" stroke-width="4.6" stroke-linecap="round"/><circle class="pulse" cx="298" cy="104.5" r="6.5" fill="var(--crema)" stroke="#fff" stroke-width="2"/>`)}
+  ${lbl(346,10,[L("threeA"),L("threeB")],[322,98],{right:true})}`),
+ // 4. stretch: tip at the surface, milk grows, lower the jug, the "tss" sound
+ L=>svg(`${panel()}${shadow(142,56)}
+  <g class="lower">${jug(100,70,84,108,104,`<g class="foamIn"><circle class="bub" cx="124" cy="110" r="3" fill="#fff" stroke="${MILK2}"/><circle class="bub b2" cx="117" cy="113" r="2.3" fill="#fff" stroke="${MILK2}"/><circle class="bub b3" cx="131" cy="114" r="2" fill="#fff" stroke="${MILK2}"/><circle class="bub b2" cx="137" cy="110" r="1.6" fill="#fff" stroke="${MILK2}"/></g>`,{milkCls:"grow",flip:1})}</g>
+  ${wand(160,105,[252,4])}
+  <g fill="none" stroke="var(--crema)" stroke-width="2.4" stroke-linecap="round"><path class="wave" d="M146 98q-6 -7 0 -14"/><path class="wave w2" d="M139 100q-10 -11 0 -22"/><path class="wave w3" d="M132 102q-14 -15 0 -30"/></g>
+  <g class="ob arrowDn" fill="none" stroke="var(--crema)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M210 112v22M203 127l7 8 7-8"/></g>
+  ${lbl(10,18,[L("tssA"),L("tssB")],[130,86])}
+  ${lbl(346,72,[L("lowerA"),L("lowerB")],[218,124],{right:true})}
   ${lbl(346,128,[L("airA"),L("airB")],null,{right:true,tone:"good"})}
-  ${lbl(10,150,[L("growA"),L("growB")],[106,140])}
+  ${lbl(10,146,[L("growA"),L("growB")],[108,136])}
   ${phases(0,L)}`),
- // 5. whirlpool seen from above, tip deeper
- L=>svg(`${panel()}<g transform="translate(12 7)">
-  <g class="ob"><circle cx="108" cy="104" r="62" fill="url(#vM)" stroke="#5f656d" stroke-width="3"/><circle cx="108" cy="104" r="62" fill="none" stroke="#c3c8ce" stroke-width="7" opacity=".6"/></g>
-  <defs><radialGradient id="vM"><stop offset="0" stop-color="${MILK2}"/><stop offset="1" stop-color="${FOAM}"/></radialGradient></defs>
-  <g class="spin"><path d="M108 58a46 46 0 0 1 46 46" fill="none" stroke="var(--crema)" stroke-width="3.2" stroke-linecap="round"/><path d="M150 98l4 10 6-9z" fill="var(--crema)"/><path d="M108 150a46 46 0 0 1 -46 -46" fill="none" stroke="var(--crema)" stroke-width="3.2" stroke-linecap="round"/><path d="M66 110l-4 -10 -6 9z" fill="var(--crema)"/></g>
-  <g class="spin slow">${[0,1,2,3,4,5,6,7,8,9].map(i=>{const a=i*0.9,r=50-i*3.6;return `<circle class="shrink" style="animation-delay:${-i*0.3}s" cx="${108+Math.cos(a)*r}" cy="${104+Math.sin(a)*r}" r="${4.2-i*0.3}" fill="#fff" stroke="var(--line)" stroke-width=".8"/>`}).join("")}</g>
-  <path d="M168 94L184 104L168 114" fill="#8d939b" stroke="#5f656d" stroke-width="2" stroke-linejoin="round"/><path d="M190 104L130 86" stroke="#4a5058" stroke-width="5" stroke-linecap="round"/><circle cx="128" cy="85" r="5" fill="#2a2e33"/></g>
-  ${jug(250,96,64,70,108,"",{flip:1})}${wand(303,124,[342,60])}
-  <g class="ob"><path d="M332 108H344M332 124H344" stroke="var(--ink)" stroke-width="1.2"/><path d="M340 108V124" stroke="var(--crema)" stroke-width="2"/></g>
-  ${lbl(346,4,[L("deepA"),L("deepB")],[340,116],{right:true})}
-  ${lbl(10,4,[L("vortA"),L("vortB")],[104,72])}
+ // 5. the whirlpool seen from above, tip a little deeper
+ L=>svg(`${panel()}
+  ${topJug(124,98,62,`${(()=>{const arm=a0=>{let d="";for(let i=0;i<=26;i++){const t=i/26,r=7+t*45,a=a0+t*4.6;d+=(i?"L":"M")+(124+Math.cos(a)*r).toFixed(1)+" "+(98+Math.sin(a)*r).toFixed(1)}return d},A=[0,2.09,4.19].map(arm).join("");return `<g class="spin"><path d="${A}" fill="none" stroke="${MILK2}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/><path d="${A}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>`})()}
+   <g class="spin slow">${[0,1,2,3,4,5,6,7,8].map(i=>{const a=i*0.95,r=50-i*4;return `<circle class="shrink" style="animation-delay:${-i*0.33}s" cx="${124+Math.cos(a)*r}" cy="${98+Math.sin(a)*r}" r="${4.4-i*0.32}" fill="#fff" stroke="${MILK2}" stroke-width=".9"/>`}).join("")}</g>
+   <circle cx="124" cy="98" r="9" fill="${MILK2}"/><circle cx="124" cy="98" r="4.5" fill="#D4C0A0"/>
+   <path d="M196 84L156 92" stroke="${ST1}" stroke-width="8" stroke-linecap="round"/><path d="M196 84L156 92" stroke="${ST3}" stroke-width="5.6" stroke-linecap="round"/><circle cx="154" cy="92.5" r="5.5" fill="#2B3037"/>`)}
+  <g class="spinArrow ob" fill="none" stroke="var(--crema)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M156 166a76 76 0 0 1-82-10"/><path d="M82 149l-10 6 5 10"/></g>
+  ${shadow(286,34)}${jug(256,100,60,78,116,"",{flip:1})}${wand(300,136,[344,62])}
+  <g class="ob"><path d="M330 116H344M330 136H344" stroke="var(--ink)" stroke-width="1.3" stroke-linecap="round"/><path d="M337 117.500V134.5" stroke="var(--crema)" stroke-width="2.4" stroke-linecap="round"/></g>
+  ${lbl(346,6,[L("deepA"),L("deepB")],[337,126],{right:true})}
+  ${lbl(10,6,[L("vortA"),L("vortB")],[104,62])}
   ${phases(1,L)}`),
- // 6. temperature dial: air until ~37 °C, stop at 55–65 °C, damage above 70 °C
- L=>{const cx=104,cy=128,r=78,ang=t=>Math.PI*(1-t/80),pt=(t,R)=>[cx+Math.cos(ang(t))*R,cy-Math.sin(ang(t))*R];
-  const arc=(a,b,col)=>{const[p,q]=[pt(a,r-9),pt(b,r-9)];return `<path d="M${p[0]} ${p[1]}A${r-9} ${r-9} 0 0 1 ${q[0]} ${q[1]}" stroke="${col}" stroke-width="13" fill="none"/>`};
-  return svg(`${panel()}<g class="ob"><path d="M${cx-r} ${cy}A${r} ${r} 0 0 1 ${cx+r} ${cy}Z" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
-  ${arc(0,37,"#9cc5ea")}${arc(37,55,"#e9dccb")}${arc(55,65,"#5fae6e")}${arc(65,70,"#e8a35a")}${arc(70,80,"#d9573a")}
-  ${[0,20,40,60,80].map(t=>{const[a,b]=[pt(t,r-18),pt(t,r-24)],q=pt(t,r-34);return `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="var(--ink)" stroke-width="1.4"/>`+(t===0||t===80?`<text x="${t?cx+r-8:cx-r+8}" y="${cy+14}" text-anchor="middle" class="tick">${t}</text>`:`<text x="${pt(t,r+12)[0]}" y="${pt(t,r+12)[1]+3}" text-anchor="middle" class="tick">${t}</text>`)}).join("")}
-  <text x="${cx}" y="${cy-14}" text-anchor="middle" class="tick">°C</text></g>
-  <g class="needle" style="transform-origin:${cx}px ${cy}px"><path d="M${cx} ${cy}L${cx-r+20} ${cy}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></g><circle cx="${cx}" cy="${cy}" r="7" fill="var(--ink)"/>
-  <g class="stopPill"><rect x="${cx-30}" y="${cy+12}" width="60" height="22" rx="11" fill="#3d7a4c"/><text x="${cx}" y="${cy+27}" text-anchor="middle" class="stopT">STOP</text></g>
-  ${lbl(346,10,[L("airZoneA"),L("airZoneB")],null,{right:true})}
-  ${lbl(346,54,[L("sweetA"),L("sweetB")],null,{right:true,tone:"good"})}
-  ${lbl(346,98,[L("hotA"),L("hotB")],null,{right:true,tone:"bad"})}
-  ${lbl(346,142,[L("handA"),L("handB")],null,{right:true})}
+ // 6. temperature dial: air until about 37 °C, stop at 55–65 °C, damage above 70 °C
+ L=>{const cx=100,cy=156,r=84,ang=t=>Math.PI*(1-t/80),pt=(t,R)=>[cx+Math.cos(ang(t))*R,cy-Math.sin(ang(t))*R];
+  const arc=(a,b,col,w=14)=>{const[p,q]=[pt(a,r-13),pt(b,r-13)];return `<path d="M${p[0]} ${p[1]}A${r-13} ${r-13} 0 0 1 ${q[0]} ${q[1]}" stroke="${col}" stroke-width="${w}" fill="none"/>`};
+  return svg(`${panel()}<g class="ob"><path d="M${cx-r-4} ${cy+4}A${r+4} ${r+4} 0 0 1 ${cx+r+4} ${cy+4}Z" fill="#17120F" opacity=".14" filter="url(#mgSoft)"/><path d="M${cx-r} ${cy}A${r} ${r} 0 0 1 ${cx+r} ${cy}Z" style="fill:var(--surface)" stroke="${ST2}" stroke-width="1.4"/>
+  ${arc(0,37,"#8FC0EE")}${arc(37,55,"#E9DDC9")}${arc(55,65,"#4FA868")}${arc(65,70,"#E9A452")}${arc(70,80,HOT)}
+  ${[0,10,20,30,40,50,60,70,80].map(t=>{const big=t%20===0,[a,b]=[pt(t,r-23),pt(t,r-(big?30:27))];return `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="var(--ink)" stroke-width="${big?1.5:1}" stroke-linecap="round" opacity="${big?1:.5}"/>`+(big&&t>0&&t<80?`<text x="${pt(t,r+10)[0]}" y="${pt(t,r+10)[1]+(t===0||t===80?-3:3.5)}" text-anchor="middle" class="tick">${t}</text>`:"")}).join("")}
+  <text x="${cx}" y="${cy+22}" text-anchor="middle" class="tick">°C</text></g>
+  <g class="needle" style="transform-origin:${cx}px ${cy}px"><path d="M${cx+8} ${cy}L${cx-r+26} ${cy}" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round"/><path d="M${cx-r+34} ${cy}L${cx-r+26} ${cy}" stroke="${HOT}" stroke-width="3.2" stroke-linecap="round"/></g><circle cx="${cx}" cy="${cy}" r="8" fill="var(--ink)"/><circle cx="${cx}" cy="${cy}" r="3" style="fill:var(--surface)"/>
+  <g class="stopPill"><rect x="${cx-31}" y="${cy-52}" width="62" height="22" rx="11" fill="#2B7A4B"/><text x="${cx}" y="${cy-37}" text-anchor="middle" class="stopT">STOP</text></g>
+  ${lbl(346,8,[L("airZoneA"),L("airZoneB")],null,{right:true})}
+  ${lbl(346,50,[L("sweetA"),L("sweetB")],null,{right:true,tone:"good"})}
+  ${lbl(346,92,[L("hotA"),L("hotB")],null,{right:true,tone:"bad"})}
+  ${lbl(346,134,[L("handA"),L("handB")],null,{right:true})}
   ${phases(2,L)}`)},
  // 7. wipe with a damp cloth, then purge
- L=>svg(`${panel()}${machine()}${wand(206,124)}
-  <g class="wipe"><g transform="translate(262 56) rotate(40)"><rect x="-18" y="-12" width="36" height="24" rx="6" fill="#8fb8d9" stroke="#3f6f99" stroke-width="1.5"/><path d="M-12 -5h24M-12 1h24M-12 7h24" stroke="#fff" stroke-width="1.3" opacity=".75"/></g></g>
-  <circle class="puff late" cx="206" cy="142" r="11" fill="#fff" opacity=".9"/><circle class="puff p2 late" cx="196" cy="150" r="9" fill="#fff" opacity=".9"/>
-  ${lbl(10,40,[L("clothA"),L("clothB")],[252,66])}
-  ${lbl(10,104,[L("thenA"),L("thenB")],[198,140])}
+ L=>svg(`${panel()}${machine()}${wand(206,126)}
+  <g class="wipe"><g transform="translate(258 62) rotate(38)"><rect x="-21" y="-14" width="42" height="28" rx="8" fill="#7FB2E0" stroke="#3F74A8" stroke-width="1.3"/><path d="M-14 -6h28M-14 0h28M-14 6h28" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".7"/><path d="M-21 -4c-3 2 -3 6 0 8" fill="none" stroke="#3F74A8" stroke-width="1.3"/></g></g>
+  ${puff(206,146,12,"late")}${puff(195,154,10,"p2 late")}
+  ${lbl(10,40,[L("clothA"),L("clothB")],[246,72])}
+  ${lbl(10,104,[L("thenA"),L("thenB")],[198,142])}
   ${lbl(10,158,[L("whyA")],null,{tone:"bad",bold:false})}`),
  // 8. tap, swirl, glossy
- L=>svg(`${panel()}
-  <g class="tap"><g class="swirl">${jug(96,60,98,118,82,`<rect x="86" y="78" width="120" height="8" fill="${FOAM}"/><path class="shine" d="M110 88q34 -7 68 0" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/>`)}</g></g>
-  <g class="impact" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"><path d="M90 182l-8 -4M206 182l8 -4M86 176l-9 -1M210 176l9 -1"/></g>
-  <g class="swirlArrow"><path d="M86 150a62 20 0 0 0 124 0" fill="none" stroke="var(--crema)" stroke-width="2.6" stroke-linecap="round"/><path d="M204 154l8 -6 -1 10z" fill="var(--crema)"/></g>
-  ${lbl(10,10,[L("tapA"),L("tapB")],[98,64])}
+ L=>svg(`${panel()}${shadow(146,64)}
+  <g class="tap"><g class="swirl">${jug(96,60,98,118,84,`<path class="shine" d="M112 92q34 -8 68 0" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round"/><path class="shine" d="M124 100q22 -5 44 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>`)}</g></g>
+  <g class="impact" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"><path d="M84 182l-9 -4M210 182l9 -4M80 175l-10 -1M214 175l10 -1"/></g>
+  <g class="swirlArrow" fill="none" stroke="var(--crema)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M84 146a62 18 0 0 0 124 0"/><path d="M200 150l9-5 1 10"/></g>
+  ${lbl(10,10,[L("tapA"),L("tapB")],[98,66])}
   ${lbl(346,40,[L("goodA"),L("goodB")],null,{right:true,tone:"good"})}
   ${lbl(346,96,[L("badA"),L("badB")],null,{right:true,tone:"bad"})}
   ${lbl(346,148,[L("soonA"),L("soonB")],null,{right:true})}`),
- // 9. pour: high and thin, then low and faster, heart
- L=>svg(`${panel()}<defs><clipPath id="cupC"><path d="M72 112h120l-8 52a16 16 0 0 1-16 14H96a16 16 0 0 1-16-14z"/></clipPath></defs>
-  <g class="ob"><path d="M192 124c22 0 22 30 -4 30" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><path d="M72 112h120l-8 52a16 16 0 0 1-16 14H96a16 16 0 0 1-16-14z" fill="#4a2c1b" stroke="var(--ink)" stroke-width="2"/>
-  <g clip-path="url(#cupC)"><rect class="cupFill" x="70" y="112" width="124" height="70" fill="#b07a48"/></g>
-  <ellipse cx="132" cy="112" rx="60" ry="10" fill="${CREMA}" stroke="var(--ink)" stroke-width="2"/><ellipse class="whiteDot" cx="132" cy="112" rx="26" ry="5" fill="${FOAM}"/>
-  <path class="heart" d="M132 119C123 114 110 111 114 106C117 103 125 104 132 109C139 104 147 103 150 106C154 111 141 114 132 119Z" fill="${FOAM}"/><path class="heart" d="M132 109L132 119" stroke="${CREMA}" stroke-width="1.2"/></g>
-  <g class="jugMove">${jug(150,8,70,64,26,"",{})}</g>
-  <rect class="streamHi" x="139" y="6" width="3" height="104" rx="1.5" fill="${MILK}"/><rect class="streamLo" x="138" y="78" width="6" height="32" rx="3" fill="${MILK}"/>
-  ${lbl(10,12,[L("hiA"),L("hiB")],[146,96],{cls:"phaseA"})}
-  ${lbl(10,58,[L("loA"),L("loB")],[134,108],{cls:"phaseB"})}
-  ${lbl(346,140,[L("heartA"),L("heartB")],[150,113],{right:true})}`)
+ // 9. pour: high and thin, then low and faster, finish with a heart
+ L=>svg(`${panel()}${shadow(132,70)}<defs><clipPath id="cupC"><path d="M72 114h120l-7 48a18 18 0 0 1-18 16H97a18 18 0 0 1-18-16z"/></clipPath></defs>
+  <g class="ob"><path d="M190 126c24 -2 24 30 -4 30" fill="none" stroke="#C9CED6" stroke-width="9" stroke-linecap="round"/><path d="M190 126c24 -2 24 30 -4 30" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="132" cy="179" rx="84" ry="6.5" fill="url(#mgCup)" stroke="#C9CED6" stroke-width="1.2"/><path d="M72 114h120l-7 48a18 18 0 0 1-18 16H97a18 18 0 0 1-18-16z" fill="url(#mgCup)" stroke="#C3C9D1" stroke-width="1.4"/>
+  <ellipse cx="132" cy="114" rx="60" ry="10.5" fill="#fff" stroke="#C3C9D1" stroke-width="1.4"/><ellipse cx="132" cy="114.6" rx="54" ry="8.2" fill="${CREMA}"/><ellipse cx="132" cy="114.6" rx="54" ry="8.2" fill="none" stroke="#9C6634" stroke-width="1" opacity=".6"/><ellipse class="whiteDot" cx="132" cy="114.6" rx="25" ry="4.8" fill="${FOAM}"/>
+  <path class="heart" d="M132 121.500C122 116.5 108 113.5 112.5 108.200C116 105 125 106.2 132 111.400C139 106.2 148 105 151.5 108.200C156 113.5 142 116.5 132 121.500Z" fill="${FOAM}"/><path class="heart" d="M132 111.400L132 121" stroke="${CREMA}" stroke-width="1.2"/></g>
+  <g class="jugMove">${jug(152,8,68,62,26,"",{})}</g>
+  <rect class="streamHi" x="138.5" y="6" width="3" height="106" rx="1.5" fill="${MILK}" stroke="${MILK2}" stroke-width=".5"/><rect class="streamLo" x="137" y="78" width="6.5" height="34" rx="3.2" fill="${MILK}" stroke="${MILK2}" stroke-width=".5"/>
+  ${lbl(10,12,[L("hiA"),L("hiB")],[140,92],{cls:"phaseA"})}
+  ${lbl(10,58,[L("loA"),L("loB")],[136,106],{cls:"phaseB"})}
+  ${lbl(346,140,[L("heartA"),L("heartB")],[150,115],{right:true})}`)
 ];
-DRAW.foam=(L,rows,Lo)=>svg(`${panel()}${rows.map((f,i)=>{const x=24+i*100,fh=[8,16,30][i];return `<g class="ob"><path d="M${x} 50h76l-6 92a12 12 0 0 1-12 10H${x+18}a12 12 0 0 1-12-10z" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/></g>
- <defs><clipPath id="fc${i}"><path d="M${x} 50h76l-6 92a12 12 0 0 1-12 10H${x+18}a12 12 0 0 1-12-10z"/></clipPath></defs>
- <g clip-path="url(#fc${i})"><rect x="${x-2}" y="120" width="80" height="34" fill="${ESP}"/><rect x="${x-2}" y="${52+fh}" width="80" height="${68-fh}" fill="#c99a6b"/><rect class="foamUp" style="animation-delay:${i*0.25}s" x="${x-2}" y="52" width="80" height="${fh}" fill="${FOAM}"/></g>
- <path d="M${x+80} 52v${fh}" stroke="var(--crema)" stroke-width="2"/><text x="${x+38}" y="168" text-anchor="middle" class="cname">${Lo(f[0])}</text><text x="${x+38}" y="182" text-anchor="middle" class="tick">+${f[1]}</text>`}).join("")}
- <text x="160" y="30" text-anchor="middle" class="cap">${L("foamCap")}</text>`);
+DRAW.foam=(L,rows,Lo)=>svg(`${panel()}${rows.map((f,i)=>{const x=34+i*104,fh=[8,17,31][i],g=`M${x} 48h76l-7 94a12 12 0 0 1-12 11H${x+19}a12 12 0 0 1-12-11z`;return `${shadow(x+38,34,156)}
+ <defs><clipPath id="fc${i}"><path d="${g}"/></clipPath></defs>
+ <g class="ob"><path d="${g}" fill="#fff" opacity=".55"/><g clip-path="url(#fc${i})"><rect x="${x-2}" y="118" width="80" height="38" fill="url(#mgEsp)"/><rect x="${x-2}" y="${50+fh}" width="80" height="${70-fh}" fill="#C99A6B"/><rect x="${x-2}" y="${112}" width="80" height="10" fill="#A8743F" opacity=".5"/><rect class="foamUp" style="animation-delay:${i*0.25}s" x="${x-2}" y="50" width="80" height="${fh}" fill="${FOAM}"/><rect x="${x+9}" y="54" width="5" height="84" rx="2.5" fill="#fff" opacity=".35"/></g>
+ <path d="${g}" fill="none" stroke="${ST2}" stroke-width="1.8" stroke-linejoin="round"/></g>
+ <path d="M${x+84} 50v${fh}M${x+80} 50h8M${x+80} ${50+fh}h8" stroke="var(--crema)" stroke-width="2" stroke-linecap="round"/><text x="${x+38}" y="172" text-anchor="middle" class="cname">${Lo(f[0])}</text><text x="${x+38}" y="186" text-anchor="middle" class="tick">+${f[1]}</text>`}).join("")}
+ <text x="180" y="30" text-anchor="middle" class="cap">${L("foamCap")}</text>`);
 const LBL={stretch:B("Stretch","Rekken"),texture:B("Texture","Textuur"),stop:B("Stop","Stop"),
  fillA:B("Fill line","Vullijn"),fillB:B("bottom of|the spout","onderkant|van de tuit"),coldA:B("3–5 °C","3–5 °C"),coldB:B("fridge-cold","koelkastkoud"),
  purgeA:B("Water out first","Eerst water eruit"),purgeB:B("open fully, 1–2 s","helemaal open, 1–2 s"),trayA:B("Aim into the drip tray","Richt in de lekbak"),knobA:B("Full open","Helemaal open"),

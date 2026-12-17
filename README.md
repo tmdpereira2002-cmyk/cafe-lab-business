@@ -50,3 +50,7 @@ npx firebase deploy --only firestore:rules --project <project id from config.js>
 ```
 
 Deploy after the rules tests pass, and before (or together with) the app release that needs them.
+
+## Shared with Café Lab
+
+`theme.css`, `icons.js`, `library.js`, `lib/`, `milk.js`, `fonts.css` and `fonts/` are straight copies from the Café Lab repo: change them there and copy them over. Everything that is only for this app's look lives in `biz.css`.

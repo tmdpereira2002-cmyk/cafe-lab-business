@@ -1,16 +1,16 @@
 <!doctype html><html lang="en" translate="no"><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f4ede6" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c1512" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0F0D0B" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Café Lab Business: owner and trainee barista tools, coffee calculators and a commercial equipment guide.">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="favicon-48.png" sizes="48x48"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Café Lab Business">
 <title>Café Lab Business</title>
 <link rel="stylesheet" href="fonts.css">
 <script src="config.js"></script><script src="cloud.js" defer></script>
-<script src="milk.js" defer></script><script src="ui-kit.js" defer></script>
+<script src="icons.js"></script><script src="library.js"></script><script src="milk.js" defer></script><script src="ui-kit.js" defer></script>
 <style>
 :root{--bg:#f4ede6;--surface:#fffaf4;--sunk:#efe5da;--ink:#2a1d16;--muted:#6b5a50;--line:#e2d4c7;--crema:#985718;--crema-soft:#f1dfc6;--on-crema:#fff8ef;--good:#2c6439;--warn:#765600;--bad:#c4472b;
---display:"Fraunces",Georgia,serif;--body:"Work Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+--display:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17110d;--surface:#211812;--sunk:#1a130e;--ink:#f2e6db;--muted:#ab968a;--line:#3a2c23;--crema:#e09a4a;--crema-soft:#3a2716;--on-crema:#1d120b;--good:#6cb67e;--warn:#e8bd3a;--bad:#ef7a5c;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#17110d;--surface:#211812;--sunk:#1a130e;--ink:#f2e6db;--muted:#ab968a;--line:#3a2c23;--crema:#e09a4a;--crema-soft:#3a2716;--on-crema:#1d120b;--good:#6cb67e;--warn:#e8bd3a;--bad:#ef7a5c;color-scheme:dark}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -212,9 +212,9 @@ dialog:has(.dlgArt[hidden]) .dlgBody{padding-top:58px}
 
 .legalNav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:12px;font-size:13px}.legalNav a{color:var(--crema);text-decoration:underline;text-underline-offset:2px;padding:4px 0}#lgConsent a,#acctPanel .legalNav{color:var(--crema)}#acctPanel .legalNav{justify-content:flex-start}
 .safeNote{border-left-color:var(--warn);color:var(--ink,inherit);background:var(--crema-soft);padding:8px 10px;border-radius:0 10px 10px 0}.chemTag{font-size:12px;margin-left:2px}.safeHint{font-size:12px;margin-top:12px}
-</style></head><body>
+</style><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="biz.css"></head><body>
 <header><div class="wrap">
-  <div class="top"><div class="row" style="gap:10px;flex-wrap:nowrap"><img src="icon-192.png" alt="" width="36" height="36" style="flex:none;border-radius:9px"><h1>Café Lab <span style="color:var(--crema)">Business</span></h1></div><div class="row" style="gap:8px;flex-wrap:nowrap"><span style="position:relative"><button type="button" class="lang" id="langBtn" aria-label="Language" aria-haspopup="true" aria-expanded="false">EN</button><span id="langMenu" class="langMenu" hidden><button type="button" data-lang="en">English</button><button type="button" data-lang="nl">Nederlands</button><button type="button" data-lang="pt">Português</button></span></span><a href="https://tmdpereira2002-cmyk.github.io/Cafe-lab/" id="persLink" class="persBtn">Café Lab →</a></div></div>
+  <div class="top"><div class="row" style="gap:10px;flex-wrap:nowrap"><img src="icon-192.png" alt="" width="36" height="36" style="flex:none;border-radius:9px"><h1>Café Lab <span class="bizW">Business</span></h1></div><div class="row" style="gap:8px;flex-wrap:nowrap"><span style="position:relative"><button type="button" class="lang" id="langBtn" aria-label="Language" aria-haspopup="true" aria-expanded="false">EN</button><span id="langMenu" class="langMenu" hidden><button type="button" data-lang="en">English</button><button type="button" data-lang="nl">Nederlands</button><button type="button" data-lang="pt">Português</button></span></span><a href="https://tmdpereira2002-cmyk.github.io/Cafe-lab/" id="persLink" class="persBtn">Café Lab →</a></div></div>
   <div class="seg" role="group" style="margin-top:10px"><button type="button" data-role="boss" id="roleBoss">Boss</button><button type="button" data-role="trainee" id="roleTrainee">Trainee</button></div>
   <div id="cafeBar" hidden></div>
   <nav class="menu" id="menu"></nav>
