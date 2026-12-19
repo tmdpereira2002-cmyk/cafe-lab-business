@@ -11,7 +11,8 @@
     "test:xss": "node tests/xss-fuzz.js",
     "test:sw": "node tests/sw.js",
     "test:chaos": "node tests/chaos.js",
-    "test:worklog": "node tests/worklog.js"
+    "test:worklog": "node tests/worklog.js",
+    "check:legal": "node scripts/check-legal.mjs"
   },
   "dependencies": {
     "firebase": "13.5.0"

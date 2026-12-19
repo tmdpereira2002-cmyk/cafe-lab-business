@@ -1,16 +1,16 @@
 /* Café Lab Business: what differs from the shared Café Lab design layer (theme.css).
    theme.css is a straight copy from the Café Lab repo; keep Business-only rules here. */
-:root{--warn:#B8742A;--bad:#C2452D}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--warn:#E3A95C;--bad:#EF7A5C}}
-:root[data-theme="dark"]{--warn:#E3A95C;--bad:#EF7A5C}
+:root{--warn:#8C5518;--bad:#C2452D;--gold-ink:#8C5518} /* darker than --gold so small text passes WCAG AA (4.5:1) on light backgrounds */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--gold-ink:var(--gold);--warn:#E3A95C;--bad:#EF7A5C}}
+:root[data-theme="dark"]{--gold-ink:var(--gold);--warn:#E3A95C;--bad:#EF7A5C}
 
 /* ---------- page frame ---------- */
 body{padding-block:0 calc(104px + env(safe-area-inset-bottom,0px))}
 header{border-bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 1px 0 var(--line);padding-top:12px;padding-bottom:10px}
 main{display:block;padding-top:18px}
 .top h1{display:flex;flex-direction:column;gap:3px;font-size:21px;line-height:1;white-space:nowrap}
-.top h1 .bizW{font:600 10.5px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
-#loginGate h1 .bizW{color:var(--gold)}
+.top h1 .bizW{font:600 10.5px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--gold-ink)}
+#loginGate h1 .bizW{color:var(--gold-ink)}
 .top img{border-radius:11px!important;box-shadow:0 6px 14px -8px var(--ink)}
 .lang,.persBtn{border-color:transparent;box-shadow:var(--sh-1);background:var(--surface);font:600 13.5px var(--body)}
 .langMenu{border:0;border-radius:18px;box-shadow:var(--sh-2);padding:6px}.langMenu button{border-radius:12px}

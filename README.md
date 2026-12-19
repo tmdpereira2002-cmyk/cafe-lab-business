@@ -28,6 +28,7 @@ npm run e2e          # end-to-end, Chromium and WebKit (Auth and Firestore emula
 npm run test:xss     # HTML-injection fuzz of every screen
 npm run test:chaos   # damaged stored and synced data must not stop the app
 npm run test:sw      # service worker: offline, updates, slow network
+npm run check:legal  # legal pages: lists placeholders (name, KvK, address...) still to fill in
 ```
 
 `E2E_BROWSER=webkit` (or `chromium`) runs the browser tests in one engine. The tests use only the local
@@ -37,6 +38,8 @@ logging 4510) and never the live project. See `CLAUDE.md` for the code conventio
 ## Releasing
 
 1. Bump `VERSION` in `sw.js` (and add new offline files to `SHELL`).
+   Before the first public release (and whenever the legal pages change), `npm run check:legal` must pass: it lists
+   every `[PLACEHOLDER]` in the legal pages that still needs the owner's real details.
 2. Run the tests above, then push to `main`: GitHub Pages serves the site.
 
 ## Firestore rules
