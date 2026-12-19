@@ -17,7 +17,7 @@ Live: https://tmdpereira2002-cmyk.github.io/cafe-lab-business/
 
 ## Development
 
-Needs Node 22 or newer (the Firebase packages ask for 24; 22 works), Java 11+ for the emulators, and the
+Needs Node 22 or newer (the Firebase packages ask for 24; 22 works), Java 25 or newer for the emulators (firebase-tools 16 needs it), and the
 Playwright browsers for the browser tests (`npx playwright install chromium webkit`).
 
 ```sh
