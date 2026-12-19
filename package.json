@@ -11,7 +11,8 @@
     "test:xss": "node tests/xss-fuzz.js",
     "test:sw": "node tests/sw.js",
     "test:chaos": "node tests/chaos.js",
-    "test:worklog": "node tests/worklog.js"
+    "test:worklog": "node tests/worklog.js",
+    "test:billing": "node --test tests/billing.test.js && node tests/billing-ui.js"
   },
   "dependencies": {
     "firebase": "13.5.0"
