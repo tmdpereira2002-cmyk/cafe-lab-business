@@ -36,6 +36,10 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - **Deleting and erasing:** await every step (terminate Firestore before deleting its databases), and
   reload only at the end.
 - **Never test against the live project or site.** Tests use the local emulators only.
+- **Payments (Mollie) run only in `functions/`** (Cloud Functions, admin access). The app never sees the Mollie
+  key and can't write `bizBilling`; the webhook trusts only what it fetches from Mollie. Keys other than
+  `test_…` are refused unless the owner sets `MOLLIE_ALLOW_LIVE=yes`. Plan prices live in `functions/billing.js`
+  and `BILLING_PLANS` in `app.js` (a test checks they match). Never take a live payment from a session.
 
 ## Commands
 
@@ -43,5 +47,6 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - `npm test`: Firestore rules tests (starts the Firestore emulator).
 - `npm run e2e`: end-to-end test in Chromium and WebKit (starts the Auth and Firestore emulators).
 - `npm run test:xss`, `npm run test:chaos`, `npm run test:sw`, `npm run test:worklog`: HTML-injection fuzz,
-  damaged-data test, service-worker test, work-log merge and café size limits (offline, no emulators). `E2E_BROWSER=webkit` runs them in Safari's engine.
+  damaged-data test, service-worker test, work-log merge and café size limits (offline, no emulators).
+- `npm run test:billing`: Mollie subscription logic against a fake Mollie, and the subscription panel (offline). `E2E_BROWSER=webkit` runs them in Safari's engine.
 - Emulator ports (firebase.json): Firestore 8181, Auth 9199, hub 4410, logging 4510, UI off.

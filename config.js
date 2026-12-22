@@ -10,5 +10,9 @@ window.BICA_FIREBASE={
   // receive mail (RFC 6761), so nobody can take over a staff login with "forgot password".
   // Switch to "staff.cafelab.app" only once the owner owns cafelab.app and has published a null MX
   // record for staff.cafelab.app (so it can't receive mail either). Old logins on the other domain keep working.
-  staffDomain:"staff.cafelab.invalid"
+  staffDomain:"staff.cafelab.invalid",
+  // Subscriptions (Mollie, through the Cloud Functions in functions/). Turn on only after the functions are
+  // deployed (README "Payments"). test:true shows "test mode" while the server uses a Mollie test key.
+  // vat: the VAT % added to the prices shown (must match BILLING_VAT_PERCENT on the server).
+  billing:{enabled:false,test:true,vat:21}
 };

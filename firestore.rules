@@ -127,6 +127,12 @@ service cloud.firestore {
         && request.resource.data.kind in ['owner', 'staff', 'team']
         && (request.resource.data.kind != 'owner' || request.resource.data.cafe == uid);
     }
+    // The café's subscription. Only the Cloud Functions (admin access, functions/ in Café Lab Business)
+    // write it, after checking the payment with Mollie; the manager reads it.
+    match /bizBilling/{cafe} {
+      allow get: if signedIn() && request.auth.uid == cafe;
+      allow list, create, update, delete: if false;
+    }
     // An early test version: closed. Delete the collection in the console.
     match /bizAccounts/{uid} {
       allow read, write: if false;

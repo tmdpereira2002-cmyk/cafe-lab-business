@@ -250,3 +250,23 @@ describe('Business: bizUsers and bizAccounts', () => {
     await assertFails(setDoc(doc(as(ANA), 'bizAccounts', ANA), { a: 1 }));
   });
 });
+describe('Business: bizBilling (written only by the payment functions)', () => {
+  const bill = { status: 'active', plan: 'cafe', interval: 'month', paidUntil: 1800000000000, customerId: 'cst_test1234', subscriptionId: 'sub_test1234' };
+  beforeEach(async () => { await admin(db => setDoc(doc(db, 'bizBilling', OWNER), bill)); });
+  test('the manager reads the café subscription', async () => {
+    await assertSucceeds(getDoc(doc(as(OWNER, pw(true)), 'bizBilling', OWNER)));
+  });
+  test('nobody can write it from the app, not even the manager', async () => {
+    const db = as(OWNER, pw(true));
+    await assertFails(setDoc(doc(db, 'bizBilling', OWNER), { ...bill, paidUntil: 4100000000000 }));
+    await assertFails(updateDoc(doc(db, 'bizBilling', OWNER), { status: 'active' }));
+    await assertFails(deleteDoc(doc(db, 'bizBilling', OWNER)));
+    await assertFails(setDoc(doc(as('m5', pw(true)), 'bizBilling', 'm5'), { status: 'active', paidUntil: 4100000000000 }));
+  });
+  test('staff, other managers and strangers get nothing', async () => {
+    await assertFails(getDoc(doc(as(ANA), 'bizBilling', OWNER)));
+    await assertFails(getDoc(doc(as(STRANGER, pw(true)), 'bizBilling', OWNER)));
+    await assertFails(getDoc(doc(anon(), 'bizBilling', OWNER)));
+    await assertFails(getDocs(collection(as(OWNER, pw(true)), 'bizBilling')));
+  });
+});

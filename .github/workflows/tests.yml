@@ -37,9 +37,9 @@ jobs:
         run: npm test
       - name: End-to-end test (Chromium, then Safari engine on an iPhone)
         run: npm run e2e
-      - name: HTML-injection fuzz, damaged data, offline, work logs (Chromium)
-        run: npm run test:xss && npm run test:chaos && npm run test:sw && npm run test:worklog
+      - name: HTML-injection fuzz, damaged data, offline, work logs, payments (Chromium)
+        run: npm run test:xss && npm run test:chaos && npm run test:sw && npm run test:worklog && npm run test:billing
       - name: HTML-injection fuzz, damaged data, offline, work logs (Safari engine)
-        run: npm run test:xss && npm run test:chaos && npm run test:sw && npm run test:worklog
+        run: npm run test:xss && npm run test:chaos && npm run test:sw && npm run test:worklog && node tests/billing-ui.js
         env:
           E2E_BROWSER: webkit

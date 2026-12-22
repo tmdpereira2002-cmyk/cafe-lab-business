@@ -11,6 +11,8 @@
        (dial-in shots, cleaning ticks, training tests) as a JSON string in `data`. Only that login
        writes it; everyone in the café reads it.
    - bizUsers/{uid}: which café a login belongs to ({cafe, kind}).
+   - bizBilling/{ownerUid}: the café's subscription (status, plan, interval, paidUntil, Mollie ids).
+       Only the Cloud Functions in functions/ write it; the manager reads it.
 
    Staff logins are Firebase e-mail/password accounts with a synthetic address
    <username>@<staffDomain>. staffDomain (config.js) defaults to staff.cafelab.invalid, a name that can
@@ -30,6 +32,7 @@ import {
   doc, collection, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, runTransaction, serverTimestamp,
   arrayUnion, arrayRemove, deleteField, terminate, clearIndexedDbPersistence,
 } from 'firebase/firestore';
+import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions';
 
 const CFG = window.BICA_FIREBASE || {};
 const STAFF_DOMAIN = String(CFG.staffDomain || 'staff.cafelab.invalid').trim().toLowerCase();
@@ -86,6 +89,13 @@ function start() {
     await new Promise(res => { const off = onAuthStateChanged(auth, () => { off(); res(); }); });
     return true;
   })());
+}
+// Cloud Functions (payments): made on first use, so the app loads no extra code path until then
+const FN_REGION = 'europe-west1';
+let fns = null;
+function fn(name) {
+  if (!fns) { fns = getFunctions(app, FN_REGION); const e = emu(); if (e && e.fnPort) connectFunctionsEmulator(fns, e.host, e.fnPort); }
+  return httpsCallable(fns, name, { timeout: 30000 });
 }
 const me = () => { const u = auth.currentUser; if (!u) throw err('signed-out'); return u; };
 async function myCafe() {
@@ -204,6 +214,24 @@ window.CLB = {
       return out;
     });
   },
+  // Manager: the café's subscription ({trialFrom} only, before the first payment)
+  async billing() {
+    await start(); const id = await ownCafe();
+    const s = await getDocFromServer(doc(db, 'bizBilling', id)).catch(() => getDoc(doc(db, 'bizBilling', id)));
+    const c = await getDoc(cafeRef(id)).catch(() => null);
+    const trialFrom = c && c.exists() && typeof c.data().createdAt === 'number' ? c.data().createdAt : 0;
+    return { ...(s.exists() ? s.data() : {}), trialFrom };
+  },
+  // Manager: start paying, or change plan. Returns Mollie's checkout page address.
+  async checkout(plan, interval, lang) {
+    await start(); await ownCafe();
+    const r = await fn('billingCheckout')({ plan, interval, lang });
+    const url = r && r.data && r.data.url;
+    if (typeof url !== 'string' || !/^https:\/\/([a-z0-9-]+\.)*mollie\.com\//.test(url)) throw err('billing-unavailable');
+    return url;
+  },
+  // Manager: stop the subscription (the café keeps what it paid for)
+  async cancelBilling() { await start(); await ownCafe(); const r = await fn('billingCancel')({}); return r && r.data ? r.data : {}; },
   async put(fields) { await start(); const id = await ownCafe(); await setDoc(cafeRef(id), { ...fields, serverAt: serverTimestamp() }, { merge: true }); },
   // staff: write my own work log
   async putWork(data) {
@@ -280,6 +308,7 @@ window.CLB = {
     if (id && id === u.uid) {
       const c = await getDoc(cafeRef(id)); out.cafe = c.exists() ? plain(parse(c.data())) : null;
       out.staffWork = (await getDocs(collection(db, 'bizCafes', id, 'work'))).docs.map(d => ({ login: d.id, ...plain(parse(d.data())) }));
+      try { const b = await getDoc(doc(db, 'bizBilling', id)); out.subscription = b.exists() ? plain(b.data()) : null; } catch (e) { out.subscription = null; }
     } else if (id) {
       try { const w = await getDoc(workRef(id, u.uid)); out.myWork = w.exists() ? plain(parse(w.data())) : null; } catch (e) { out.myWork = null; }
     }
@@ -292,6 +321,10 @@ window.CLB = {
     await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
     const id = await myCafe();
     if (id === u.uid) {
+      // a running subscription stops first, so a deleted café is never charged again (stops here if it can't)
+      let b = null;
+      try { const s = await getDoc(doc(db, 'bizBilling', id)); b = s.exists() ? s.data() : null; } catch (e) { b = null; }
+      if (b && typeof b.subscriptionId === 'string' && b.status !== 'canceled') await this.cancelBilling();
       const c = await getDoc(cafeRef(id)), d = c.exists() ? c.data() : {};
       const logins = new Set([...(d.members || []), ...Object.keys(d.staff || {}), ...(d.team && d.team.uid ? [d.team.uid] : [])]);
       logins.delete(u.uid);
