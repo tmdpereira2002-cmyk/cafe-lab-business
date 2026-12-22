@@ -12,7 +12,7 @@ const T0 = Date.UTC(2027, 0, 31, 10); // 31 January: the next month is shorter
 
 // A fake Mollie that keeps customers, payments and subscriptions in memory, like the test API would.
 function fakeMollie() {
-  const db = { customers: {}, payments: {}, subs: {}, calls: [] };
+  const db = { customers: {}, payments: {}, subs: {}, calls: [], idem: {} };
   let n = 0;
   const id = p => `${p}_${String(++n).padStart(8, 'x')}`;
   const send = (status, body) => ({ ok: status < 300, status, text: async () => JSON.stringify(body) });
@@ -27,8 +27,13 @@ function fakeMollie() {
       db.payments[p.id] = p; return send(201, p);
     }
     if (opt.method === 'GET' && (m = u.match(/^\/payments\/([^/]+)$/))) return db.payments[m[1]] ? send(200, db.payments[m[1]]) : send(404, { detail: 'no' });
-    if (opt.method === 'POST' && (m = u.match(/^\/customers\/([^/]+)\/subscriptions$/))) { const s = { id: id('sub'), customerId: m[1], status: 'active', ...body }; db.subs[s.id] = s; return send(201, s); }
-    if (opt.method === 'DELETE' && (m = u.match(/^\/customers\/([^/]+)\/subscriptions\/([^/]+)$/))) { if (!db.subs[m[2]]) return send(404, {}); db.subs[m[2]].status = 'canceled'; return send(200, db.subs[m[2]]); }
+    if (opt.method === 'POST' && (m = u.match(/^\/customers\/([^/]+)\/subscriptions$/))) {
+      const k = opt.headers['Idempotency-Key'];
+      if (k && db.idem[k]) return send(201, db.subs[db.idem[k]]);
+      const s = { id: id('sub'), customerId: m[1], status: 'active', ...body }; db.subs[s.id] = s; if (k) db.idem[k] = s.id; return send(201, s);
+    }
+    if (opt.method === 'GET' && (m = u.match(/^\/customers\/([^/]+)\/subscriptions\?limit=\d+$/))) return send(200, { _embedded: { subscriptions: Object.values(db.subs).filter(x => x.customerId === m[1]) } });
+    if (opt.method === 'DELETE' && (m = u.match(/^\/customers\/([^/]+)\/subscriptions\/([^/]+)$/))) { if (!db.subs[m[2]]) return send(404, {}); if (db.subs[m[2]].status === 'canceled') return send(422, { detail: 'already canceled' }); db.subs[m[2]].status = 'canceled'; return send(200, db.subs[m[2]]); }
     return send(400, { detail: 'unexpected ' + opt.method + ' ' + u });
   };
   return { db, fetchFn };
@@ -185,4 +190,52 @@ test('a failed first payment leaves the café as it was', async () => {
   assert.equal(s.docs.boss.status, undefined);
   assert.equal(s.docs.boss.pending, null);
   assert.equal(Object.keys(s.db.subs).length, 0);
+});
+
+test('a webhook retried after a failed save does not start a second subscription', async () => {
+  for (const forgetKeys of [false, true]) { // true: the retry comes after Mollie forgot the idempotency key
+    const s = setup();
+    await B.checkout(s.ctx, boss, { plan: 'cafe', interval: 'month' });
+    const id = Object.keys(s.db.payments)[0];
+    pay(s.db, id, { customerId: s.docs.boss.customerId, sequenceType: 'first' });
+    const realSet = s.ctx.store.set;
+    let fail = true;
+    s.ctx.store.set = async (c, f) => { if (fail && f.status === 'active') { fail = false; throw new Error('Firestore unavailable'); } return realSet(c, f); };
+    await assert.rejects(B.webhook(s.ctx, id)); // Mollie sees a failure and calls again later
+    if (forgetKeys) s.db.idem = {};
+    assert.equal((await B.webhook(s.ctx, id)).status, 'active');
+    const active = Object.values(s.db.subs).filter(x => x.status === 'active');
+    assert.equal(active.length, 1, 'one subscription, charged once');
+    assert.equal(s.docs.boss.subscriptionId, active[0].id);
+  }
+});
+
+test('a plan change retried after a failed save still finishes', async () => {
+  const s = setup();
+  await B.checkout(s.ctx, boss, { plan: 'cafe', interval: 'month' });
+  const cid = s.docs.boss.customerId, tr1 = Object.keys(s.db.payments)[0];
+  pay(s.db, tr1, { customerId: cid }); await B.webhook(s.ctx, tr1);
+  const sid1 = s.docs.boss.subscriptionId;
+  await B.checkout(s.ctx, boss, { plan: 'plus', interval: 'year' });
+  const tr2 = Object.keys(s.db.payments)[1];
+  pay(s.db, tr2, { customerId: cid });
+  const realSet = s.ctx.store.set; let fail = true;
+  s.ctx.store.set = async (c, f) => { if (fail && f.status === 'active') { fail = false; throw new Error('Firestore unavailable'); } return realSet(c, f); };
+  await assert.rejects(B.webhook(s.ctx, tr2));
+  assert.equal((await B.webhook(s.ctx, tr2)).status, 'active');
+  assert.equal(s.db.subs[sid1].status, 'canceled');
+  assert.equal(Object.values(s.db.subs).filter(x => x.status === 'active').length, 1);
+  assert.equal(s.docs.boss.plan, 'plus');
+});
+
+test('a chargeback on the first payment stops the subscription it started', async () => {
+  const s = setup();
+  await B.checkout(s.ctx, boss, { plan: 'cafe', interval: 'month' });
+  const cid = s.docs.boss.customerId, tr = Object.keys(s.db.payments)[0];
+  pay(s.db, tr, { customerId: cid }); await B.webhook(s.ctx, tr);
+  const sid = s.docs.boss.subscriptionId;
+  s.db.payments[tr].amountChargedBack = { currency: 'EUR', value: '35.09' };
+  await B.webhook(s.ctx, tr);
+  assert.equal(s.docs.boss.status, 'past_due');
+  assert.equal(s.db.subs[sid].status, 'canceled');
 });

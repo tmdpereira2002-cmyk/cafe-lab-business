@@ -60,12 +60,10 @@ const ymd = ms => new Date(ms).toISOString().slice(0, 10);
 
 // A small Mollie REST client. fetchFn is the global fetch in production and a fake in tests.
 function mollie(key, fetchFn) {
-  const call = async (method, path, body) => {
-    const r = await fetchFn(API + path, {
-      method,
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+  const call = async (method, path, body, idemKey) => {
+    const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+    if (idemKey) headers['Idempotency-Key'] = idemKey;
+    const r = await fetchFn(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
     const text = await r.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
@@ -77,7 +75,9 @@ function mollie(key, fetchFn) {
     getCustomer: id => call('GET', '/customers/' + encodeURIComponent(id)),
     createPayment: b => call('POST', '/payments', b),
     getPayment: id => call('GET', '/payments/' + encodeURIComponent(id)),
-    createSubscription: (cid, b) => call('POST', `/customers/${encodeURIComponent(cid)}/subscriptions`, b),
+    // idemKey: Mollie answers a repeated POST with the same key with the first result instead of a new one
+    createSubscription: (cid, b, idemKey) => call('POST', `/customers/${encodeURIComponent(cid)}/subscriptions`, b, idemKey),
+    listSubscriptions: cid => call('GET', `/customers/${encodeURIComponent(cid)}/subscriptions?limit=250`),
     cancelSubscription: (cid, sid) => call('DELETE', `/customers/${encodeURIComponent(cid)}/subscriptions/${encodeURIComponent(sid)}`),
   };
 }
@@ -147,24 +147,38 @@ async function webhook(ctx, id) {
     if (!plan || !interval) return { ignored: 'bad-metadata' };
     const pendingDone = b.pending && b.pending.paymentId === id ? { pending: null } : {};
     if (p.status !== 'paid' || back) {
-      await ctx.store.set(cafe, { ...remember, ...pendingDone, ...(back ? { status: 'past_due' } : {}), lastResult: p.status });
+      // a chargeback on the first payment also stops the subscription it started
+      if (back && isId(b.subscriptionId, 'sub')) {
+        const list = await ctx.m.listSubscriptions(p.customerId);
+        const subs = list && list._embedded && Array.isArray(list._embedded.subscriptions) ? list._embedded.subscriptions : [];
+        const mine = subs.find(x => x && x.id === b.subscriptionId && x.metadata && x.metadata.firstPayment === id && x.status !== 'canceled');
+        if (mine) { try { await ctx.m.cancelSubscription(p.customerId, mine.id); } catch (e) { if (e.code !== 'mollie-not-found') throw e; } }
+      }
+      await ctx.store.set(cafe, { ...remember, ...pendingDone, ...(back ? { status: 'past_due' } : {}), lastResult: back ? 'charged_back' : p.status });
       return { status: p.status };
     }
     // paid: a new period starts now (or after what is already paid, when changing plan)
     const from = Math.max(now, typeof b.paidUntil === 'number' && statusOf(b) === 'active' ? b.paidUntil : 0);
     const paidUntil = addMonths(from, INTERVALS[interval].months);
-    if (isId(b.subscriptionId, 'sub')) {
+    // A run that made the subscription but failed before saving it is retried by Mollie (up to 26 hours).
+    // Reuse the subscription this payment already started, so the café is never charged twice.
+    const list = await ctx.m.listSubscriptions(p.customerId);
+    const subs = list && list._embedded && Array.isArray(list._embedded.subscriptions) ? list._embedded.subscriptions.filter(x => x && isId(x.id, 'sub')) : [];
+    const made = subs.find(x => x.metadata && x.metadata.firstPayment === id && x.status !== 'canceled');
+    // the old plan's subscription stops (skipped when a failed earlier run already stopped it)
+    const old = isId(b.subscriptionId, 'sub') && (!made || b.subscriptionId !== made.id) ? subs.find(x => x.id === b.subscriptionId) : null;
+    if (isId(b.subscriptionId, 'sub') && (!made || b.subscriptionId !== made.id) && !(old && old.status === 'canceled')) {
       try { await ctx.m.cancelSubscription(p.customerId, b.subscriptionId); } catch (e) { if (e.code !== 'mollie-not-found') throw e; }
     }
-    const sub = await ctx.m.createSubscription(p.customerId, {
+    const sub = made || await ctx.m.createSubscription(p.customerId, {
       amount: p.amount,
       interval: INTERVALS[interval].mollie,
       startDate: ymd(paidUntil),
       description: `Café Lab Business ${PLANS[plan].name} ${interval} from ${ymd(now)} (${id})`,
       mandateId: isId(p.mandateId, 'mdt') ? p.mandateId : undefined,
       webhookUrl: ctx.webhookUrl,
-      metadata: { cafe, plan, interval },
-    });
+      metadata: { cafe, plan, interval, firstPayment: id },
+    }, 'sub-' + id);
     await ctx.store.set(cafe, { ...remember, ...pendingDone, status: 'active', plan, interval, paidUntil, subscriptionId: sub.id, lastResult: 'paid', canceledAt: null });
     return { status: 'active' };
   }
