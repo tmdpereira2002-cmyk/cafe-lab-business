@@ -1,6 +1,6 @@
 /* Café Lab Business: what differs from the shared Café Lab design layer (theme.css).
    theme.css is a straight copy from the Café Lab repo; keep Business-only rules here. */
-:root{--warn:#8C5518;--bad:#C2452D;--gold-ink:#8C5518} /* darker than --gold so small text passes WCAG AA (4.5:1) on light backgrounds */
+:root{--warn:#8C5518;--bad:#C2452D;--gold-ink:#8C5518;--good:#27704A} /* darker than --gold so small text passes WCAG AA (4.5:1) on light backgrounds */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--gold-ink:var(--gold);--warn:#E3A95C;--bad:#EF7A5C}}
 :root[data-theme="dark"]{--gold-ink:var(--gold);--warn:#E3A95C;--bad:#EF7A5C}
 
