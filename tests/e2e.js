@@ -180,7 +180,11 @@ async function run(BROWSER, base) {
     ok(await B.p.evaluate(() => !document.querySelector('.rPen,#addSec,[data-add],#rReset')), 'routines: no edit, add or reset controls for staff');
     await show(B.p, 'dial'); await B.p.waitForSelector('#dLog');
     await B.p.fill('#dDose', '18'); await B.p.fill('#dYield', '36'); await B.p.fill('#dTime', '28'); await B.p.fill('#dGrind', XSS);
-    await B.p.click('[data-taste="0"]'); await B.p.click('#dLog');
+    await B.p.click('[data-taste="0"]');
+    // a café update that arrives now redraws the screen: the half-logged shot must survive it
+    await B.p.evaluate(() => { document.activeElement.blur(); redraw(); });
+    ok(await B.p.evaluate(() => ['dDose', 'dYield', 'dTime'].map(i => document.getElementById(i).value).join() === '18,36,28' && document.querySelector('[data-taste="0"]').getAttribute('aria-pressed') === 'true'), 'a half-typed shot survives a café update');
+    await B.p.click('#dLog');
     const work = await until(async () => { const w = await readDoc(`bizCafes/${ownerUid}/work/${anaUid}`); return w && w.data.includes('onerror') ? w : null; });
     ok(work, 'Ana\'s shot is saved in her own work log');
     await show(B.p, 'routine'); await B.p.evaluate(() => document.querySelector('#view input[data-c]').click()); // the list may be folded

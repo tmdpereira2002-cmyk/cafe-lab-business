@@ -1592,7 +1592,15 @@ function redraw(){const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SEL
  // the account screen shows no café data; and never wipe what someone typed into the account panel (passwords, names)
  if(S.section==="account"){redrawLater=false;return}
  const acctBusy=[...document.querySelectorAll("#acctPanel input")].some(i=>i.value);
- if(typing||dlgOpen||acctBusy||document.getElementById("loginGate")){redrawLater=true;return}redrawLater=false;const y=scrollY;try{renderMenu();(own(VIEWS,S.section)||VIEWS.setup)()}catch(e){viewFailed(e)}scrollTo(0,y)}
+ if(typing||dlgOpen||acctBusy||document.getElementById("loginGate")){redrawLater=true;return}redrawLater=false;const y=scrollY,kept=keepTyped();try{renderMenu();(own(VIEWS,S.section)||VIEWS.setup)()}catch(e){viewFailed(e)}restoreTyped(kept);scrollTo(0,y)}
+// a sync update redraws the screen: keep what someone typed or picked there and has not saved yet
+// (a barista halfway through logging a shot must not lose the numbers or the taste they chose)
+function keepTyped(){const v=$("#view");if(!v)return null;const vals=[];
+ v.querySelectorAll("input[id]:not([type=checkbox]):not([type=radio]),textarea[id]").forEach(i=>{if(i.value!==i.defaultValue)vals.push([i.id,i.value])});
+ const t=v.querySelector('[data-taste][aria-pressed="true"]');return{sec:S.section,vals,taste:t?t.dataset.taste:null}}
+function restoreTyped(k){const v=$("#view");if(!k||!v||k.sec!==S.section)return;
+ k.vals.forEach(([id,val])=>{const i=document.getElementById(id);if(i&&v.contains(i)&&i.value===i.defaultValue)i.value=val});
+ if(k.taste!=null){const b=[...v.querySelectorAll("[data-taste]")].find(x=>x.dataset.taste===k.taste);if(b&&b.getAttribute("aria-pressed")!=="true")b.click()}}
 document.addEventListener("focusout",()=>{if(redrawLater)setTimeout(()=>{if(redrawLater)redraw()},300)});
 $("#dlg").addEventListener("close",()=>{if(redrawLater)setTimeout(redraw,50)});
 // never send more than the rules accept (900,000 characters): drop the oldest daily shots until it fits
