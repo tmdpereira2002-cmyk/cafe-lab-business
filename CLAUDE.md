@@ -22,6 +22,8 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - **New network hosts** go in the CSP `connect-src` in `index.html` (the test server adds the emulator ports).
 - **Service worker:** add every new file the app needs offline to `SHELL` in `sw.js`, and **bump `VERSION`
   in `sw.js` on every release**.
+- **New icon artwork gets a new file name** (`icon-v2-…` to `icon-v3-…`) in `manifest.webmanifest`, `sw.js` and the pages.
+  Chrome on Android compares the icon's address, not the picture, so a phone keeps the old home-screen icon otherwise.
 - **Rules changes need tests.** Add cases to `tests/rules.test.js` and run `npm test` (emulator only).
   `firestore.rules` is shared with the Café Lab home app and must stay identical in both repos; the
   consumer section is copied verbatim. The owner deploys rules from their own machine (see README).
