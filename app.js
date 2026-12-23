@@ -1434,12 +1434,14 @@ function authMsg(e,ctx){const c=String((e&&e.code)||"");
  if(/invalid-credential|wrong-password|user-not-found|invalid-login|user-mismatch/.test(c))return wrong();
  if(c.includes("email-already-in-use"))return T3("We couldn't create a café with that e-mail. If you already have an account, sign in or reset your password.","We konden geen café maken met dat e-mailadres. Heb je al een account? Log dan in of stel je wachtwoord opnieuw in.","Não foi possível criar um café com esse e-mail. Se já tens conta, entra ou repõe a palavra-passe.");
  if(c.includes("invalid-email")||c.includes("missing-email"))return ctx==="in"?wrong():T3("That e-mail address doesn't look right.","Dat e-mailadres lijkt niet te kloppen.","Esse e-mail não parece estar certo.");
+ // the password rules were tightened after this account was made: the way in is a reset, not another try
+ if(ctx==="in"&&c.includes("password-does-not-meet"))return T3("Your password no longer meets the password rules. Managers: tap “forgot your password?” below to choose a longer one. Baristas: ask your manager for a new login.","Je wachtwoord voldoet niet meer aan de wachtwoordregels. Managers: tik hieronder op ‘wachtwoord vergeten?’ om een langer wachtwoord te kiezen. Barista's: vraag je manager om een nieuwe login.","A tua palavra-passe já não cumpre as regras. Gerentes: toca em baixo em “esqueceste a palavra-passe?” para escolheres uma mais longa. Baristas: pede um login novo ao teu gerente.");
  if(c.includes("weak-password")||c.includes("password-does-not-meet"))return T3("Choose a longer password: at least 10 characters for managers, 8 for staff.","Kies een langer wachtwoord: minstens 10 tekens voor managers, 8 voor personeel.","Escolhe uma palavra-passe mais longa: pelo menos 10 caracteres para gerentes, 8 para o pessoal.");
  if(c.includes("requires-recent-login"))return T3("For your safety, sign out, sign in again and repeat this.","Log voor de zekerheid uit, log opnieuw in en probeer het nog eens.","Por segurança, sai, volta a entrar e repete.");
  if(c.includes("user-disabled"))return T3("This login can't be used any more. Ask your manager.","Deze login kan niet meer gebruikt worden. Vraag het je manager.","Este login já não pode ser usado. Fala com o teu gerente.");
  if(c.includes("staff-no-reset"))return T3("Staff logins can't be reset by e-mail. Ask your manager for a new login.","Personeelslogins kun je niet via e-mail herstellen. Vraag je manager om een nieuwe login.","Os logins do pessoal não se repõem por e-mail. Pede ao teu gerente um login novo.");
  if(c.includes("unverified"))return T3("Confirm your e-mail address first: open the link we sent you.","Bevestig eerst je e-mailadres: open de link die we je stuurden.","Confirma primeiro o teu e-mail: abre o link que te enviámos.");
- if(c.includes("operation-not-allowed")||c.includes("no-config"))return T3("Sign-in isn't available right now. Try again later.","Inloggen is nu niet beschikbaar. Probeer het later opnieuw.","Entrar não está disponível agora. Tenta mais tarde.");
+ if(c.includes("operation-not-allowed")||c.includes("no-config")||/are-blocked|api-key/.test(c))return T3("Sign-in isn't available right now. Try again later.","Inloggen is nu niet beschikbaar. Probeer het later opnieuw.","Entrar não está disponível agora. Tenta mais tarde.");
  if(c.includes("network-request-failed")||c.includes("offline")||c.includes("unavailable"))return loginT("No internet connection. Connect once to sign in; after that the app also works offline.","Geen internetverbinding. Maak één keer verbinding om in te loggen; daarna werkt de app ook offline.");
  if(c.includes("too-many-requests"))return loginT("Too many tries. Wait a few minutes and try again.","Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.");
  if(c.includes("login-deleted"))return removedMsg();
@@ -1483,23 +1485,24 @@ const consentNote=()=>T3(`By creating an account you agree to the ${legalA("term
 function legalPanel(){return `<details class="dataBox" style="margin-top:12px" id="legalBox"><summary>${T3("About & legal","Over de app & juridisch","Sobre e informação legal")}</summary>
  <p class="hint" style="margin:8px 0 4px">${T3("How we handle your data, the terms of the service, who to contact, and the open-source licences the app uses.","Hoe we met je gegevens omgaan, de voorwaarden van de dienst, wie je kunt bereiken en de opensourcelicenties die de app gebruikt.","Como tratamos os teus dados, os termos do serviço, quem contactar e as licenças de código aberto que a app usa.")}${IS_OWNER?" "+T3("As the manager you decide what staff data the café keeps; the processing agreement covers how we handle it for you.","Als manager bepaal jij welke gegevens van personeel het café bewaart; de verwerkersovereenkomst regelt hoe wij die voor je verwerken.","Como gerente decides que dados do pessoal o café guarda; o acordo de tratamento de dados define como os tratamos por ti."):""}</p>${legalLinks()}</details>`}
 function showLogin(note){
- let mode="in",vAcc=null,okNote="";try{note=note||sessionStorage.getItem("clbNote")||"";okNote=sessionStorage.getItem("clbOk")||"";sessionStorage.removeItem("clbNote");sessionStorage.removeItem("clbOk")}catch(e){}
+ let mode="in",vAcc=null,vErr="",okNote="";try{note=note||sessionStorage.getItem("clbNote")||"";okNote=sessionStorage.getItem("clbOk")||"";sessionStorage.removeItem("clbNote");sessionStorage.removeItem("clbOk")}catch(e){}
  const el=document.createElement("div");el.id="loginGate";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-labelledby","lgTitle");document.body.appendChild(el);document.body.classList.add("gated");
  const head=`<img src="icon-v2-192.png" alt="" width="72" height="72" class="lgLogo"><h1 id="lgTitle">Café Lab <span class="bizW">Business</span></h1>`;
  const langs=()=>`<div class="row" style="justify-content:center;gap:6px;margin-top:10px">${["en","nl","pt"].map(l=>`<button type="button" class="lang" data-lglang="${l}" aria-pressed="${(S.lang||"en")===l}">${l.toUpperCase()}</button>`).join("")}</div>`;
  const paintVerify=()=>{el.innerHTML=`<div class="lgBox">${head}
   <h2 style="text-align:center;margin:6px 0">${T3("Check your e-mail","Check je e-mail","Verifica o teu e-mail")}</h2>
-  <p class="hint" style="text-align:center">${T3("We sent a link to","We hebben een link gestuurd naar","Enviámos um link para")} <b>${esc(vAcc.email)}</b>. ${T3("Open it to confirm this is your address, then come back here. Your café is made once the address is confirmed.","Open die om te bevestigen dat dit jouw adres is en kom dan hier terug. Je café wordt gemaakt zodra het adres bevestigd is.","Abre-o para confirmar que este é o teu endereço e volta aqui. O teu café é criado assim que o endereço estiver confirmado.")}</p>
+  <p class="hint" style="text-align:center"${vErr?" hidden":""}>${T3("We sent a link to","We hebben een link gestuurd naar","Enviámos um link para")} <b>${esc(vAcc.email)}</b>. ${T3("Open it to confirm this is your address, then come back here. Your café is made once the address is confirmed.","Open die om te bevestigen dat dit jouw adres is en kom dan hier terug. Je café wordt gemaakt zodra het adres bevestigd is.","Abre-o para confirmar que este é o teu endereço e volta aqui. O teu café é criado assim que o endereço estiver confirmado.")}</p>
   <p class="hint badT" id="lgErr" role="alert" hidden></p><p class="hint ok" id="lgOk" role="status" hidden></p>
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px"><button type="button" class="btn" id="vDone">${T3("I've verified – continue","Ik heb het bevestigd – verder","Já confirmei – continuar")}</button>
   <button type="button" class="ghost" id="vResend">${T3("Send the e-mail again","Stuur de e-mail opnieuw","Enviar o e-mail outra vez")}</button>
   <button type="button" class="linkBtn rListEd" id="vOther" style="align-self:center">${T3("Use another account","Een ander account gebruiken","Usar outra conta")}</button></div>${langs()}${legalLinks()}</div>`;
   const err=$("#lgErr"),okEl=$("#lgOk"),say=(m,good)=>{(good?err:okEl).hidden=true;const t=good?okEl:err;t.textContent=m;t.hidden=false};
+  if(vErr)say(vErr);
   el.querySelectorAll("[data-lglang]").forEach(b=>b.onclick=()=>{S.lang=b.dataset.lglang;paintVerify()});
   $("#vDone").onclick=async()=>{const b=$("#vDone");b.disabled=true;try{const C=await cloudReady();const u=await C.refreshUser();
    if(!u||!u.verified){b.disabled=false;return say(T3("Not confirmed yet. Open the link in the e-mail first (check your spam folder too).","Nog niet bevestigd. Open eerst de link in de e-mail (kijk ook in je spam).","Ainda não confirmado. Abre primeiro o link do e-mail (vê também o spam)."))}
    vAcc=u;if(await finishLogin(u)==="verify"){b.disabled=false}}catch(x){b.disabled=false;say(authMsg(x))}};
-  $("#vResend").onclick=async()=>{const b=$("#vResend");b.disabled=true;try{const C=await cloudReady();await C.resendVerification();say(T3("Sent. It can take a few minutes.","Verstuurd. Het kan een paar minuten duren.","Enviado. Pode demorar alguns minutos."),true)}catch(x){say(authMsg(x))}setTimeout(()=>{b.disabled=false},30000)};
+  $("#vResend").onclick=async()=>{const b=$("#vResend");b.disabled=true;try{const C=await cloudReady();await C.resendVerification();vErr="";say(T3("Sent. It can take a few minutes.","Verstuurd. Het kan een paar minuten duren.","Enviado. Pode demorar alguns minutos."),true)}catch(x){say(authMsg(x))}setTimeout(()=>{b.disabled=false},30000)};
   $("#vOther").onclick=async()=>{try{const C=await cloudReady();await C.signOut()}catch(e){}mode="in";vAcc=null;paint()}};
  const paint=()=>{if(mode==="verify")return paintVerify();el.innerHTML=`<div class="lgBox">${head}
   <p class="hint" style="text-align:center">${mode==="in"?T3("Baristas: sign in with the username and password your manager made for you. Managers: sign in with your e-mail.","Barista's: log in met de gebruikersnaam en het wachtwoord die je manager voor je heeft gemaakt. Managers: log in met je e-mailadres.","Baristas: entra com o nome de utilizador e a palavra-passe que o teu gerente criou para ti. Gerentes: entra com o teu e-mail."):T3("Managers: create your café with your own e-mail and password. Each barista then gets their own login from you, so you never share yours.","Managers: maak je café aan met je eigen e-mailadres en wachtwoord. Elke barista krijgt daarna een eigen login van jou, dus je deelt die van jou nooit.","Gerentes: cria o teu café com o teu e-mail e palavra-passe. Depois cada barista recebe de ti o seu próprio login, por isso nunca partilhas o teu.")}</p>
@@ -1529,7 +1532,10 @@ function showLogin(note){
    if(mode==="up"&&pw.length<10)return fail(T3("Choose a password of at least 10 characters.","Kies een wachtwoord van minstens 10 tekens.","Escolhe uma palavra-passe com pelo menos 10 caracteres."));
    if(mode==="up"&&pw!==$("#lgPass2").value)return fail(loginT("The two passwords are not the same.","De twee wachtwoorden zijn niet hetzelfde."));
    go.disabled=true;go.textContent=loginT("One moment…","Even geduld…");
-   try{const C=await cloudReady();const acc=mode==="in"?await C.signIn(u,pw):await C.signUpOwner(u,pw);if(await finishLogin(acc)==="verify"){vAcc=acc;mode="verify";paint()}}catch(x){fail(authMsg(x,mode))}};
+   try{const C=await cloudReady();const acc=mode==="in"?await C.signIn(u,pw):await C.signUpOwner(u,pw);if(await finishLogin(acc)==="verify"){
+     // signing up already sent the link; signing in (for example with a Café Lab home account) did not, so send it now
+     vErr="";if(mode==="in")try{await C.resendVerification()}catch(x){vErr=authMsg(x)}
+     vAcc=acc;mode="verify";paint()}}catch(x){fail(authMsg(x,mode))}};
   // put the cursor in the first field, unless the person is already typing in another one
   setTimeout(()=>{const f=$("#lgUser"),a=document.activeElement;if(f&&(!a||a===document.body||!el.contains(a)))f.focus()},50)};
  paint();
@@ -1612,8 +1618,7 @@ function cloudSave(){if(!ACCOUNT.uid||!IS_OWNER)return;clearTimeout(pushT);pushT
 async function push(){if(pushing){again=true;return}pushing=true;syncState="saving";paintSync();
  try{const C=await cloudReady();const local=snapDoc();stamp(local);let m=null;
   try{await C.transact(cur=>{const R=parseRemote(cur);m=R?mergeDocs(local,SYNC.ts,R.doc,R.ts):{doc:local,ts:{...SYNC.ts}};return docFields(m)})}
-  catch(e){if(e&&e.code==="permission-denied"){let gone=!IS_OWNER;if(IS_OWNER){try{const a=await C.access();gone=!!a&&!a.ok&&["removed","no-cafe","signed-out"].includes(a.reason)}catch(x){}}
-    if(gone){pushing=false;return lostAccess()}
+  catch(e){if(e&&e.code==="permission-denied"){if(await reallyLost()){pushing=false;return lostAccess()}
     pushing=false;syncState="error";paintSync();toast(T3("The café couldn't be saved online. Your changes stay on this phone.","Het café kon niet online worden opgeslagen. Je wijzigingen blijven op deze telefoon.","Não foi possível guardar o café online. As tuas alterações ficam neste telemóvel."));return}m=SYNC.base?mergeDocs(local,SYNC.ts,SYNC.base,{}):{doc:local,ts:{...SYNC.ts}};try{await C.put(docFields(m))}catch(x){}syncState=navigator.onLine?"error":"offline"}
   // anything changed on this phone while the save was on its way must win over the saved copy
   if(m){const cur=snapDoc(),changed=JSON.stringify(cur)!==JSON.stringify(local);SYNC={base:m.doc,ts:{...m.ts}};if(changed){stamp(cur,local);const m2=mergeDocs(cur,SYNC.ts,m.doc,m.ts);SYNC.ts=m2.ts;keepSync();applyDoc(m2.doc);again=true}else{keepSync();applyDoc(m.doc)}}if(syncState==="saving")syncState="ok"}catch(e){syncState=navigator.onLine?"error":"offline"}
@@ -1679,8 +1684,11 @@ function workSave(){if(!IS_STAFF)return;OWN=ownWork();let s=JSON.stringify(OWN);
  while(s.length>150000&&Object.values(OWN.cafes).some(c=>c.log&&c.log.length>10)){Object.values(OWN.cafes).forEach(c=>{if(c.log&&c.log.length>10)c.log=c.log.slice(Math.ceil(c.log.length/4))});s=JSON.stringify(OWN)}
  keepOwn();clearTimeout(workT);workT=setTimeout(pushWork,700)}
 async function pushWork(){if(!IS_STAFF||!OWN)return;syncState="saving";paintSync();
- try{const C=await cloudReady();await C.putWork(JSON.stringify(OWN));syncState="ok"}catch(e){if(e&&e.code==="permission-denied")return lostAccess();syncState=navigator.onLine?"error":"offline"}paintSync()}
-function onCloudErr(code){if(code==="permission-denied"||code==="no-cafe")lostAccess()}
+ try{const C=await cloudReady();await C.putWork(JSON.stringify(OWN));syncState="ok"}catch(e){if(e&&e.code==="permission-denied"&&await reallyLost())return lostAccess();syncState=navigator.onLine?"error":"offline"}paintSync()}
+// One refused read or save is no proof that this login lost its café (the server's rules may be older than the
+// app): ask access() first, and only sign out when it confirms it.
+async function reallyLost(){try{const C=await cloudReady();const a=await C.access();return !!a&&!a.ok&&["removed","no-cafe","signed-out"].includes(a.reason)}catch(e){return false}}
+async function onCloudErr(code){if(code!=="permission-denied"&&code!=="no-cafe")return;if(await reallyLost())return lostAccess();syncState="error";paintSync()}
 let localOnlySave=()=>{};
 // after the first real save, ask the browser to keep this site's data (Safari can clear storage of sites not opened for a while)
 let persistAsked=false;
