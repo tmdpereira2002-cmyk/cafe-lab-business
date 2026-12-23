@@ -296,6 +296,21 @@ async function run(BROWSER, base) {
       await signIn(H, 'home@example.com', 'new-home-pass-1');
       ok(await signedIn(H.p), 'home account: the new password opens the app and makes the café');
     }
+
+    /* 14. the live rules are older than the app (no work logs yet): nobody is signed out because of it */
+    {
+      const rules = fs.readFileSync(ROOT + '/firestore.rules', 'utf8'), older = rules.replace('match /work/{uid}', 'match /notYet/{uid}');
+      const setRules = async content => (await req(`${FS}/emulator/v1/projects/${PROJECT}:securityRules`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content }] } }) })).status;
+      must(older !== rules && await setRules(older) === 200, 'older rules are loaded');
+      try {
+        await makeUser('early@example.com', 'early-pass-1', true);
+        const E = await open('early manager');
+        await signIn(E, 'early@example.com', 'early-pass-1');
+        must(await signedIn(E.p), 'older rules: the manager signs in');
+        await E.p.waitForTimeout(5000);
+        ok(await E.p.evaluate(() => !document.getElementById('loginGate') && !!ACCOUNT.uid), 'older rules: still signed in after 5 seconds');
+      } finally { await setRules(rules); }
+    }
   } catch (e) {
     ok(false, 'stopped: ' + e.message.split('\n').slice(0, 3).join(' | ').slice(0, 300));
   }

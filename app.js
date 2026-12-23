@@ -1610,8 +1610,7 @@ function cloudSave(){if(!ACCOUNT.uid||!IS_OWNER)return;clearTimeout(pushT);pushT
 async function push(){if(pushing){again=true;return}pushing=true;syncState="saving";paintSync();
  try{const C=await cloudReady();const local=snapDoc();stamp(local);let m=null;
   try{await C.transact(cur=>{const R=parseRemote(cur);m=R?mergeDocs(local,SYNC.ts,R.doc,R.ts):{doc:local,ts:{...SYNC.ts}};return docFields(m)})}
-  catch(e){if(e&&e.code==="permission-denied"){let gone=!IS_OWNER;if(IS_OWNER){try{const a=await C.access();gone=!!a&&!a.ok&&["removed","no-cafe","signed-out"].includes(a.reason)}catch(x){}}
-    if(gone){pushing=false;return lostAccess()}
+  catch(e){if(e&&e.code==="permission-denied"){if(await reallyLost()){pushing=false;return lostAccess()}
     pushing=false;syncState="error";paintSync();toast(T3("The café couldn't be saved online. Your changes stay on this phone.","Het café kon niet online worden opgeslagen. Je wijzigingen blijven op deze telefoon.","Não foi possível guardar o café online. As tuas alterações ficam neste telemóvel."));return}m=SYNC.base?mergeDocs(local,SYNC.ts,SYNC.base,{}):{doc:local,ts:{...SYNC.ts}};try{await C.put(docFields(m))}catch(x){}syncState=navigator.onLine?"error":"offline"}
   // anything changed on this phone while the save was on its way must win over the saved copy
   if(m){const cur=snapDoc(),changed=JSON.stringify(cur)!==JSON.stringify(local);SYNC={base:m.doc,ts:{...m.ts}};if(changed){stamp(cur,local);const m2=mergeDocs(cur,SYNC.ts,m.doc,m.ts);SYNC.ts=m2.ts;keepSync();applyDoc(m2.doc);again=true}else{keepSync();applyDoc(m.doc)}}if(syncState==="saving")syncState="ok"}catch(e){syncState=navigator.onLine?"error":"offline"}
@@ -1677,8 +1676,11 @@ function workSave(){if(!IS_STAFF)return;OWN=ownWork();let s=JSON.stringify(OWN);
  while(s.length>150000&&Object.values(OWN.cafes).some(c=>c.log&&c.log.length>10)){Object.values(OWN.cafes).forEach(c=>{if(c.log&&c.log.length>10)c.log=c.log.slice(Math.ceil(c.log.length/4))});s=JSON.stringify(OWN)}
  keepOwn();clearTimeout(workT);workT=setTimeout(pushWork,700)}
 async function pushWork(){if(!IS_STAFF||!OWN)return;syncState="saving";paintSync();
- try{const C=await cloudReady();await C.putWork(JSON.stringify(OWN));syncState="ok"}catch(e){if(e&&e.code==="permission-denied")return lostAccess();syncState=navigator.onLine?"error":"offline"}paintSync()}
-function onCloudErr(code){if(code==="permission-denied"||code==="no-cafe")lostAccess()}
+ try{const C=await cloudReady();await C.putWork(JSON.stringify(OWN));syncState="ok"}catch(e){if(e&&e.code==="permission-denied"&&await reallyLost())return lostAccess();syncState=navigator.onLine?"error":"offline"}paintSync()}
+// One refused read or save is no proof that this login lost its café (the server's rules may be older than the
+// app): ask access() first, and only sign out when it confirms it.
+async function reallyLost(){try{const C=await cloudReady();const a=await C.access();return !!a&&!a.ok&&["removed","no-cafe","signed-out"].includes(a.reason)}catch(e){return false}}
+async function onCloudErr(code){if(code!=="permission-denied"&&code!=="no-cafe")return;if(await reallyLost())return lostAccess();syncState="error";paintSync()}
 let localOnlySave=()=>{};
 // after the first real save, ask the browser to keep this site's data (Safari can clear storage of sites not opened for a while)
 let persistAsked=false;

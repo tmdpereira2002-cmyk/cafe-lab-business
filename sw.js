@@ -3,7 +3,7 @@
 // the next launch; after 3 seconds without an answer, or offline, the cached copy is used.
 // Images and fonts are served from the cache and refreshed in the background.
 // Bump VERSION on every release, and add every new file the app needs offline to SHELL.
-const VERSION="azul51";const CACHE="clbiz-"+VERSION;
+const VERSION="azul52";const CACHE="clbiz-"+VERSION;
 const SHELL=["./","./index.html","./app.js","./app-extras.js","./theme.css","./biz.css","./icons.js","./library.js","./milk.js","./ui-kit.js","./config.js","./cloud.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./apple-touch-icon.png","./favicon-48.png","./fonts.css","./fonts/bricolage-grotesque-latin-ext-wdth-normal.woff2","./fonts/bricolage-grotesque-latin-wdth-normal.woff2","./fonts/bricolage-grotesque-vietnamese-wdth-normal.woff2","./fonts/geist-mono-latin-ext-wght-normal.woff2","./fonts/geist-mono-latin-wght-normal.woff2","./fonts/instrument-sans-latin-ext-wght-normal.woff2","./fonts/instrument-sans-latin-wght-normal.woff2","./privacy.html","./terms.html","./processing-agreement.html","./contact.html","./licenses.html","./lib/decaf.js","./lib/history.js","./lib/learn.js","./lib/methods.js","./lib/preground.js","./lib/trad.js","./lib/words.js"];
 const TIMEOUT=3000;
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting()))});
