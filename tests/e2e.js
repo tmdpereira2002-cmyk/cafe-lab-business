@@ -293,6 +293,42 @@ async function run(BROWSER, base) {
       ok(await atGate(T.p), 'after the manager removes it, the team session is signed out');
       ok(await until(async () => { const d = await readDoc('bizCafes/' + oldUid); return d && !d.team && !d.members.includes(teamUid); }) && !(await readDoc('bizUsers/' + teamUid)), 'the team login is out of the café and its pointer is deleted');
     }
+
+    /* 13. an account made in the Café Lab home app (same sign-in, address never confirmed) opens a café */
+    {
+      await makeUser('home@example.com', 'home-pass-1', false);
+      const mails = async type => (await emulator.oobCodes()).filter(x => x.email === 'home@example.com' && x.requestType === type);
+      const sentBefore = (await mails('VERIFY_EMAIL')).length; // the emulator keeps the mails of an earlier browser's run
+      const H = await open('home account');
+      await signIn(H, 'home@example.com', 'home-pass-1');
+      must(await H.p.waitForSelector('#vDone', { timeout: 20000 }).then(() => true, () => false), 'home account: the e-mail check screen appears');
+      await until(async () => (await mails('VERIFY_EMAIL')).length > sentBefore); // the screen can appear just before the mail goes out
+      ok((await mails('VERIFY_EMAIL')).length === sentBefore + 1, 'home account: the link the screen talks about was really sent');
+      await H.p.click('#vOther'); await H.p.waitForSelector('#lgForgot');
+      // forgotten password: the link in the reset e-mail sets a new one (and confirms the address), and that one signs in
+      await H.p.fill('#lgUser', 'home@example.com'); await H.p.click('#lgForgot'); await H.p.waitForSelector('#lgOk:not([hidden])', { timeout: 15000 });
+      const c = (await mails('PASSWORD_RESET')).pop();
+      ok(c && (await fetch(c.oobLink.replace(/^https?:\/\/[^/]+/, AUTH) + '&newPassword=new-home-pass-1')).ok, 'home account: the reset link sets a new password');
+      await signIn(H, 'home@example.com', 'home-pass-1');
+      ok(/Wrong username/.test(await loginError(H.p)), 'home account: the old password no longer works');
+      await signIn(H, 'home@example.com', 'new-home-pass-1');
+      ok(await signedIn(H.p), 'home account: the new password opens the app and makes the café');
+    }
+
+    /* 14. the live rules are older than the app (no work logs yet): nobody is signed out because of it */
+    {
+      const rules = fs.readFileSync(ROOT + '/firestore.rules', 'utf8'), older = rules.replace('match /work/{uid}', 'match /notYet/{uid}');
+      const setRules = async content => (await req(`${FS}/emulator/v1/projects/${PROJECT}:securityRules`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content }] } }) })).status;
+      must(older !== rules && await setRules(older) === 200, 'older rules are loaded');
+      try {
+        await makeUser('early@example.com', 'early-pass-1', true);
+        const E = await open('early manager');
+        await signIn(E, 'early@example.com', 'early-pass-1');
+        must(await signedIn(E.p), 'older rules: the manager signs in');
+        await E.p.waitForTimeout(5000);
+        ok(await E.p.evaluate(() => !document.getElementById('loginGate') && !!ACCOUNT.uid), 'older rules: still signed in after 5 seconds');
+      } finally { await setRules(rules); }
+    }
   } catch (e) {
     ok(false, 'stopped: ' + e.message.split('\n').slice(0, 3).join(' | ').slice(0, 300));
   }
