@@ -289,6 +289,7 @@ async function run(BROWSER, base) {
       const H = await open('home account');
       await signIn(H, 'home@example.com', 'home-pass-1');
       must(await H.p.waitForSelector('#vDone', { timeout: 20000 }).then(() => true, () => false), 'home account: the e-mail check screen appears');
+      await until(async () => (await mails('VERIFY_EMAIL')).length > 0); // the screen can appear just before the mail goes out
       ok((await mails('VERIFY_EMAIL')).length === 1, 'home account: the link the screen talks about was really sent');
       await H.p.click('#vOther'); await H.p.waitForSelector('#lgForgot');
       // forgotten password: the link in the reset e-mail sets a new one (and confirms the address), and that one signs in
