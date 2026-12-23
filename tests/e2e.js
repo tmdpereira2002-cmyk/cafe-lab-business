@@ -286,11 +286,12 @@ async function run(BROWSER, base) {
     {
       await makeUser('home@example.com', 'home-pass-1', false);
       const mails = async type => (await emulator.oobCodes()).filter(x => x.email === 'home@example.com' && x.requestType === type);
+      const sentBefore = (await mails('VERIFY_EMAIL')).length; // the emulator keeps the mails of an earlier browser's run
       const H = await open('home account');
       await signIn(H, 'home@example.com', 'home-pass-1');
       must(await H.p.waitForSelector('#vDone', { timeout: 20000 }).then(() => true, () => false), 'home account: the e-mail check screen appears');
-      await until(async () => (await mails('VERIFY_EMAIL')).length > 0); // the screen can appear just before the mail goes out
-      ok((await mails('VERIFY_EMAIL')).length === 1, 'home account: the link the screen talks about was really sent');
+      await until(async () => (await mails('VERIFY_EMAIL')).length > sentBefore); // the screen can appear just before the mail goes out
+      ok((await mails('VERIFY_EMAIL')).length === sentBefore + 1, 'home account: the link the screen talks about was really sent');
       await H.p.click('#vOther'); await H.p.waitForSelector('#lgForgot');
       // forgotten password: the link in the reset e-mail sets a new one (and confirms the address), and that one signs in
       await H.p.fill('#lgUser', 'home@example.com'); await H.p.click('#lgForgot'); await H.p.waitForSelector('#lgOk:not([hidden])', { timeout: 15000 });
