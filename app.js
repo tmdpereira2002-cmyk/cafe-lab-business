@@ -1485,7 +1485,7 @@ function legalPanel(){return `<details class="dataBox" style="margin-top:12px" i
 function showLogin(note){
  let mode="in",vAcc=null,okNote="";try{note=note||sessionStorage.getItem("clbNote")||"";okNote=sessionStorage.getItem("clbOk")||"";sessionStorage.removeItem("clbNote");sessionStorage.removeItem("clbOk")}catch(e){}
  const el=document.createElement("div");el.id="loginGate";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-labelledby","lgTitle");document.body.appendChild(el);document.body.classList.add("gated");
- const head=`<img src="icon-192.png" alt="" width="72" height="72" class="lgLogo"><h1 id="lgTitle">Café Lab <span class="bizW">Business</span></h1>`;
+ const head=`<img src="icon-v2-192.png" alt="" width="72" height="72" class="lgLogo"><h1 id="lgTitle">Café Lab <span class="bizW">Business</span></h1>`;
  const langs=()=>`<div class="row" style="justify-content:center;gap:6px;margin-top:10px">${["en","nl","pt"].map(l=>`<button type="button" class="lang" data-lglang="${l}" aria-pressed="${(S.lang||"en")===l}">${l.toUpperCase()}</button>`).join("")}</div>`;
  const paintVerify=()=>{el.innerHTML=`<div class="lgBox">${head}
   <h2 style="text-align:center;margin:6px 0">${T3("Check your e-mail","Check je e-mail","Verifica o teu e-mail")}</h2>
