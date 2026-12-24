@@ -135,6 +135,18 @@ async function run(BROWSER, base) {
     let cafe = await until(() => readDoc('bizCafes/' + ownerUid));
     must(cafe && cafe.owner === ownerUid && cafe.v === 3 && /^[a-z0-9]{5}$/.test(cafe.code) && cafe.members.join() === ownerUid, 'café created: owner, members, code ' + (cafe && cafe.code));
 
+    /* 2b. a phone held sideways, and small phones: the header leaves room for the screen, nothing sticks out */
+    {
+      const was = A.p.viewportSize();
+      await A.p.setViewportSize({ width: 667, height: 375 });
+      const free = await A.p.evaluate(() => { S.section = 'setup'; go(); scrollTo(0, 400); return document.getElementById('bnav').getBoundingClientRect().top - Math.max(0, document.querySelector('header').getBoundingClientRect().bottom); });
+      ok(free > 200, 'phone held sideways: ' + Math.round(free) + ' of 375 px free between the header and the bottom bar');
+      await A.p.setViewportSize({ width: 320, height: 568 });
+      const wide = await A.p.evaluate(() => { const out = [], user = ACCOUNT.user; ACCOUNT.user = 'a.manager.with.a.long.name@example.com'; for (const l of ['en', 'nl', 'pt']) for (const [sec] of MENUS.boss) { S.lang = l; S.section = sec; go(); if (document.documentElement.scrollWidth > innerWidth) out.push(l + '/' + sec); } ACCOUNT.user = user; S.lang = 'en'; S.section = 'today'; go(); return out; });
+      ok(!wide.length, '320 px wide phone: every manager screen fits ' + wide.join(' '));
+      await A.p.setViewportSize(was);
+    }
+
     /* 3. sign-in messages give nothing away */
     const C = await open('Bo');
     await signIn(C, 'boss@example.com', 'wrong-password-1'); const m1 = await loginError(C.p);

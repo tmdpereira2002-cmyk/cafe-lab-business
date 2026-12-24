@@ -87,3 +87,13 @@ dialog .x{box-shadow:var(--sh-1)}
 .libHint{margin:0 0 12px}
 .today .tgrid{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
 nav.legalNav{position:static;left:auto;right:auto;bottom:auto;max-width:none;margin:12px 0 0;padding:0;border-radius:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none!important}
+
+/* ---------- phone held sideways: the header scrolls away, or it and the dock would hide most of the screen ---------- */
+@media (max-height:500px) and (orientation:landscape){header{position:static}}
+
+/* ---------- small spacing and wrapping fixes ---------- */
+p.hint:has(>[data-decafinfo]){margin-bottom:10px!important}
+#acctPanel>.row.spread{margin-bottom:10px}
+#acctPanel>.row.spread>span{min-width:0;overflow-wrap:anywhere}
+#acctPanel #signOut{white-space:nowrap}
+.grid>label.row{min-width:0;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}
