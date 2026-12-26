@@ -135,6 +135,18 @@ async function run(BROWSER, base) {
     let cafe = await until(() => readDoc('bizCafes/' + ownerUid));
     must(cafe && cafe.owner === ownerUid && cafe.v === 3 && /^[a-z0-9]{5}$/.test(cafe.code) && cafe.members.join() === ownerUid, 'café created: owner, members, code ' + (cafe && cafe.code));
 
+    /* 2b. a phone held sideways, and small phones: the header leaves room for the screen, nothing sticks out */
+    {
+      const was = A.p.viewportSize();
+      await A.p.setViewportSize({ width: 667, height: 375 });
+      const free = await A.p.evaluate(() => { S.section = 'setup'; go(); scrollTo(0, 400); return document.getElementById('bnav').getBoundingClientRect().top - Math.max(0, document.querySelector('header').getBoundingClientRect().bottom); });
+      ok(free > 200, 'phone held sideways: ' + Math.round(free) + ' of 375 px free between the header and the bottom bar');
+      await A.p.setViewportSize({ width: 320, height: 568 });
+      const wide = await A.p.evaluate(() => { const out = [], user = ACCOUNT.user; ACCOUNT.user = 'a.manager.with.a.long.name@example.com'; for (const l of ['en', 'nl', 'pt']) for (const [sec] of MENUS.boss) { S.lang = l; S.section = sec; go(); if (document.documentElement.scrollWidth > innerWidth) out.push(l + '/' + sec); } ACCOUNT.user = user; S.lang = 'en'; S.section = 'today'; go(); return out; });
+      ok(!wide.length, '320 px wide phone: every manager screen fits ' + wide.join(' '));
+      await A.p.setViewportSize(was);
+    }
+
     /* 3. sign-in messages give nothing away */
     const C = await open('Bo');
     await signIn(C, 'boss@example.com', 'wrong-password-1'); const m1 = await loginError(C.p);
@@ -168,7 +180,11 @@ async function run(BROWSER, base) {
     ok(await B.p.evaluate(() => !document.querySelector('.rPen,#addSec,[data-add],#rReset')), 'routines: no edit, add or reset controls for staff');
     await show(B.p, 'dial'); await B.p.waitForSelector('#dLog');
     await B.p.fill('#dDose', '18'); await B.p.fill('#dYield', '36'); await B.p.fill('#dTime', '28'); await B.p.fill('#dGrind', XSS);
-    await B.p.click('[data-taste="0"]'); await B.p.click('#dLog');
+    await B.p.click('[data-taste="0"]');
+    // a café update that arrives now redraws the screen: the half-logged shot must survive it
+    await B.p.evaluate(() => { document.activeElement.blur(); redraw(); });
+    ok(await B.p.evaluate(() => ['dDose', 'dYield', 'dTime'].map(i => document.getElementById(i).value).join() === '18,36,28' && document.querySelector('[data-taste="0"]').getAttribute('aria-pressed') === 'true'), 'a half-typed shot survives a café update');
+    await B.p.click('#dLog');
     const work = await until(async () => { const w = await readDoc(`bizCafes/${ownerUid}/work/${anaUid}`); return w && w.data.includes('onerror') ? w : null; });
     ok(work, 'Ana\'s shot is saved in her own work log');
     await show(B.p, 'routine'); await B.p.evaluate(() => document.querySelector('#view input[data-c]').click()); // the list may be folded
@@ -276,6 +292,42 @@ async function run(BROWSER, base) {
       await show(O.p, 'setup'); await O.p.click('#rmTeam'); await O.p.click('#rmTeam');
       ok(await atGate(T.p), 'after the manager removes it, the team session is signed out');
       ok(await until(async () => { const d = await readDoc('bizCafes/' + oldUid); return d && !d.team && !d.members.includes(teamUid); }) && !(await readDoc('bizUsers/' + teamUid)), 'the team login is out of the café and its pointer is deleted');
+    }
+
+    /* 13. an account made in the Café Lab home app (same sign-in, address never confirmed) opens a café */
+    {
+      await makeUser('home@example.com', 'home-pass-1', false);
+      const mails = async type => (await emulator.oobCodes()).filter(x => x.email === 'home@example.com' && x.requestType === type);
+      const sentBefore = (await mails('VERIFY_EMAIL')).length; // the emulator keeps the mails of an earlier browser's run
+      const H = await open('home account');
+      await signIn(H, 'home@example.com', 'home-pass-1');
+      must(await H.p.waitForSelector('#vDone', { timeout: 20000 }).then(() => true, () => false), 'home account: the e-mail check screen appears');
+      await until(async () => (await mails('VERIFY_EMAIL')).length > sentBefore); // the screen can appear just before the mail goes out
+      ok((await mails('VERIFY_EMAIL')).length === sentBefore + 1, 'home account: the link the screen talks about was really sent');
+      await H.p.click('#vOther'); await H.p.waitForSelector('#lgForgot');
+      // forgotten password: the link in the reset e-mail sets a new one (and confirms the address), and that one signs in
+      await H.p.fill('#lgUser', 'home@example.com'); await H.p.click('#lgForgot'); await H.p.waitForSelector('#lgOk:not([hidden])', { timeout: 15000 });
+      const c = (await mails('PASSWORD_RESET')).pop();
+      ok(c && (await fetch(c.oobLink.replace(/^https?:\/\/[^/]+/, AUTH) + '&newPassword=new-home-pass-1')).ok, 'home account: the reset link sets a new password');
+      await signIn(H, 'home@example.com', 'home-pass-1');
+      ok(/Wrong username/.test(await loginError(H.p)), 'home account: the old password no longer works');
+      await signIn(H, 'home@example.com', 'new-home-pass-1');
+      ok(await signedIn(H.p), 'home account: the new password opens the app and makes the café');
+    }
+
+    /* 14. the live rules are older than the app (no work logs yet): nobody is signed out because of it */
+    {
+      const rules = fs.readFileSync(ROOT + '/firestore.rules', 'utf8'), older = rules.replace('match /work/{uid}', 'match /notYet/{uid}');
+      const setRules = async content => (await req(`${FS}/emulator/v1/projects/${PROJECT}:securityRules`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content }] } }) })).status;
+      must(older !== rules && await setRules(older) === 200, 'older rules are loaded');
+      try {
+        await makeUser('early@example.com', 'early-pass-1', true);
+        const E = await open('early manager');
+        await signIn(E, 'early@example.com', 'early-pass-1');
+        must(await signedIn(E.p), 'older rules: the manager signs in');
+        await E.p.waitForTimeout(5000);
+        ok(await E.p.evaluate(() => !document.getElementById('loginGate') && !!ACCOUNT.uid), 'older rules: still signed in after 5 seconds');
+      } finally { await setRules(rules); }
     }
   } catch (e) {
     ok(false, 'stopped: ' + e.message.split('\n').slice(0, 3).join(' | ').slice(0, 300));
