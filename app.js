@@ -821,7 +821,7 @@ VIEWS.staff=()=>{
 VIEWS.path=()=>{
  const me=S.me&&S.staff.includes(S.me)?S.me:"";
  V(`<div class="panel"><h2>${T("My training","Mijn training")}</h2><p class="hint">${T("Pick your name (your manager adds you). For each skill: read the short lesson, pass the test, then show your manager. They sign it off after watching you do it.","Kies je naam (je manager voegt je toe). Per vaardigheid: lees de korte uitleg, haal de test en laat het dan aan je manager zien. Die tekent af nadat die het je heeft zien doen.")}</p>
- <select id="me"><option value="">${T("— choose your name —","— kies je naam —")}</option>${S.staff.map(n=>`<option${n===me?" selected":""}>${esc(n)}</option>`).join("")}</select>
+ <select id="me" aria-label="${T3("Your name","Je naam","O teu nome")}"><option value="">${T("— choose your name —","— kies je naam —")}</option>${S.staff.map(n=>`<option${n===me?" selected":""}>${esc(n)}</option>`).join("")}</select>
  ${S.staff.length?"":`<p class="note">${T("No staff added yet. Ask your manager to add you under Boss → Staff training.","Nog geen personeel toegevoegd. Vraag je manager om je toe te voegen onder Baas → Training personeel.")}</p>`}</div>
  <div id="mySkills"></div>`);
  $("#me").onchange=e=>{S.me=e.target.value;save();VIEWS.path()};
@@ -995,7 +995,7 @@ const ST2='stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-li
 // ---------- Equipment drawings: one clean drawing per shape family, so people can find their gear by how it looks ----------
 const EQART=(()=>{const K='stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"',
  body='var(--surface)',metal='var(--sunk)',acc='var(--crema)',dark='#3a2214',
- svg=(inner,label)=>`<svg class="eqArt" viewBox="0 0 160 120" role="img" aria-label="${label||""}"><ellipse cx="80" cy="113" rx="62" ry="4" fill="var(--line)"/>${inner}</svg>`,
+ svg=(inner,label)=>`<svg class="eqArt" viewBox="0 0 160 120" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}><ellipse cx="80" cy="113" rx="62" ry="4" fill="var(--line)"/>${inner}</svg>`,
  beans=(x,y)=>`<g fill="${dark}"><ellipse cx="${x}" cy="${y}" rx="3" ry="2" transform="rotate(-20 ${x} ${y})"/><ellipse cx="${x+7}" cy="${y+1}" rx="3" ry="2" transform="rotate(25 ${x+7} ${y+1})"/><ellipse cx="${x+3}" cy="${y-3}" rx="3" ry="2"/></g>`,
  pf=(cx,y,len=26)=>`<path d="M${cx-11} ${y}h22l-3 7h-16z" fill="${metal}" ${K}/><path d="M${cx+9} ${y+3}h${len}" ${K} stroke-width="5" stroke="var(--ink)"/>`,
  cup=(cx,y)=>`<path d="M${cx-8} ${y}h16l-2 11a3 3 0 0 1-3 2h-6a3 3 0 0 1-3-2z" fill="${body}" ${K}/><path d="M${cx+8} ${y+3}a3 3 0 0 1 0 6" fill="none" ${K}/>`,
@@ -1347,12 +1347,12 @@ VIEWS.know=()=>{
  let body="";
  if(kTab==="topics")body=`<div class="cards">${KTOPICS.map((t,i)=>`<button type="button" class="card ktop" data-kt="${i}" style="cursor:pointer"><span class="kicon" aria-hidden="true">${KICONS[i]||""}</span><span><b>${L(t[0])}</b><small>${L(t[1])}</small></span></button>`).join("")}</div>`;
  if(kTab==="origins"){const regs=[["all",T("All","Alles")],["africa",T("Africa & Arabia","Afrika & Arabië")],["americas",T("The Americas","Amerika")],["asia",T("Asia & Pacific","Azië & Pacific")]];
-  body=`<nav class="menu" style="padding-top:0;margin-bottom:10px">${regs.map(([k,l])=>`<button type="button" data-kr="${k}" aria-current="${kReg===k}">${l}</button>`).join("")}</nav><div class="cards">${KORIGINS.filter(o=>kReg==="all"||o[1]===kReg).map(o=>`<div class="card"><b>${S.lang==="nl"?o[4]:S.lang==="pt"?(PT[o[0]]??o[0]):o[0]}</b><p style="margin:4px 0;font-size:14px">${L(o[2])}</p><small>${L(o[3])}</small></div>`).join("")}</div>`}
+  body=`<nav class="menu" style="padding-top:0;margin-bottom:10px" aria-label="${T3("Regions","Regio's","Regiões")}">${regs.map(([k,l])=>`<button type="button" data-kr="${k}" aria-current="${kReg===k}">${l}</button>`).join("")}</nav><div class="cards">${KORIGINS.filter(o=>kReg==="all"||o[1]===kReg).map(o=>`<div class="card"><b>${S.lang==="nl"?o[4]:S.lang==="pt"?(PT[o[0]]??o[0]):o[0]}</b><p style="margin:4px 0;font-size:14px">${L(o[2])}</p><small>${L(o[3])}</small></div>`).join("")}</div>`}
  if(kTab==="world")body=`<div class="cards">${KWORLD.map(w=>`<div class="card"><b>${w[1]} ${esc(w[0])}</b><small>${L(w[2])}</small><p style="margin:4px 0 0;font-size:14px">${L(w[3])}</p></div>`).join("")}</div>`;
  if(kTab==="lib")body=`<p class="hint libHint">${T3("Go deeper: how every brewer is dialled in, how the world drinks coffee, the full history, how decaf is made, and every coffee word explained.","Ga dieper: hoe je elke zetmethode afstelt, hoe de wereld koffie drinkt, de hele geschiedenis, hoe cafeïnevrij wordt gemaakt en elk koffiewoord uitgelegd.","Vai mais fundo: como se afina cada método, como o mundo bebe café, a história completa, como se faz o descafeinado e todas as palavras do café explicadas.")}</p><div id="kLib"></div>`;
  if(kTab==="facts")body=`<div class="panel"><ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px">${KFACTS.map(f=>`<li>${L(f)}</li>`).join("")}</ul></div>`;
  V(`<div class="panel"><h2>${T("Coffee knowledge","Koffiekennis")}</h2><p class="hint" style="margin-bottom:0">${T("Everything to talk about coffee like an expert: where it comes from, how it's grown and roasted, how to describe it, and how the world drinks it.","Alles om als een expert over koffie te praten: waar het vandaan komt, hoe het wordt verbouwd en gebrand, hoe je het beschrijft en hoe de wereld het drinkt.")}</p></div>
- <nav class="menu" style="padding-top:0;margin-bottom:10px">${tabs.map(([k,l])=>`<button type="button" data-ktab="${k}" aria-current="${kTab===k}">${l}</button>`).join("")}</nav>${body}`);
+ <nav class="menu" style="padding-top:0;margin-bottom:10px" aria-label="${T3("Topics","Onderwerpen","Temas")}">${tabs.map(([k,l])=>`<button type="button" data-ktab="${k}" aria-current="${kTab===k}">${l}</button>`).join("")}</nav>${body}`);
  if(kTab==="lib"&&window.renderLibrary){const host=$("#kLib");window.LIB_HIDE=["basics","origins","facts"];renderLibrary(host,S.lang,h=>openDlg("",h),kSec);host.addEventListener("click",()=>{kSec=(host._lb||{}).sec||""})}
  $("#view").onclick=e=>{const a=e.target.closest("[data-ktab],[data-kr],[data-kt]");if(!a)return;const d=a.dataset;
   if(d.ktab){kTab=d.ktab;return VIEWS.know()}if(d.kr){kReg=d.kr;return VIEWS.know()}
