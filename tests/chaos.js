@@ -72,6 +72,9 @@ function setPath(o, p, val) { let x = o; for (let i = 0; i < p.length - 1; i++) 
       S.menu[0].layers = [['esp', 0.5], ['milk', 0.5]]; S.opts.milks.push({ n: 'Oat', p: 0.5 });
       stashCafe(); save(); return JSON.parse(JSON.stringify(S));
     });
+    // bean freshness: whole calendar days, and a roast date in the future is refused instead of shown as negative days
+    const fresh = await page.evaluate(() => { toolsHTML(); const at = n => CALCS.fresh({ date: dayKey(Date.now() - n * 864e5), rest: 7 }); return [at(0), at(10), at(-5), CALCS.fresh({ date: 'x', rest: 7 })]; });
+    if (!/>0</.test(fresh[0]) || !/>10</.test(fresh[1]) || !/future/.test(fresh[2]) || !/roast date/.test(fresh[3])) { failures++; console.log(`FAIL ${kind} bean freshness:`, fresh); }
     const all = paths(good, [], [], 0).filter(p => !['role', 'section', 'savedAt'].includes(p[0]));
     const cases = [];
     // every top-level field (global and the open café's copy), each with every wrong value
