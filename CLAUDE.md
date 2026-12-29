@@ -44,6 +44,6 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - `npm run build`: rebuild `cloud.js` from `src/cloud.js`.
 - `npm test`: Firestore rules tests (starts the Firestore emulator).
 - `npm run e2e`: end-to-end test in Chromium and WebKit (starts the Auth and Firestore emulators).
-- `npm run test:xss`, `npm run test:chaos`, `npm run test:sw`, `npm run test:worklog`: HTML-injection fuzz,
-  damaged-data test, service-worker test, work-log merge and café size limits (offline, no emulators). `E2E_BROWSER=webkit` runs them in Safari's engine.
+- `npm run test:xss`, `npm run test:chaos`, `npm run test:stress`, `npm run test:sw`, `npm run test:worklog`: HTML-injection fuzz,
+  damaged-data test, odd numbers and names, service-worker test, work-log merge and café size limits (offline, no emulators). `E2E_BROWSER=webkit` runs them in Safari's engine.
 - Emulator ports (firebase.json): Firestore 8181, Auth 9199, hub 4410, logging 4510, UI off.

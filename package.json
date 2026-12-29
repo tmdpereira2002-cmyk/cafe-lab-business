@@ -11,6 +11,7 @@
     "test:xss": "node tests/xss-fuzz.js",
     "test:sw": "node tests/sw.js",
     "test:chaos": "node tests/chaos.js",
+    "test:stress": "node tests/stress.js",
     "test:worklog": "node tests/worklog.js"
   },
   "dependencies": {

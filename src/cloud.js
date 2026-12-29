@@ -311,8 +311,9 @@ window.CLB = {
     await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
     const id = await myCafe();
     if (id && id !== u.uid) {
-      try { await deleteDoc(workRef(id, u.uid)); } catch (e) { /* none */ }
-      try { await updateDoc(cafeRef(id), { members: arrayRemove(u.uid), ['staff.' + u.uid]: deleteField() }); } catch (e) { /* already removed */ }
+      // leave first: a save still on its way could otherwise write the work log again after it was deleted
+      try { await updateDoc(cafeRef(id), { members: arrayRemove(u.uid), ['staff.' + u.uid]: deleteField() }); } catch (e) { if (!/permission-denied|not-found/.test(e.code)) throw e; /* already removed */ }
+      await deleteDoc(workRef(id, u.uid));
     }
     await deleteDoc(doc(db, 'bizUsers', u.uid));
     await deleteUser(u); cafeId = null;
