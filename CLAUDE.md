@@ -51,4 +51,5 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - `npm run test:plus`: hygiene record, allergens, extra coffees, timer, adding a barista, weekly card, example café (offline).
 - `npm run test:xss`, `npm run test:chaos`, `npm run test:stress`, `npm run test:sw`, `npm run test:worklog`: HTML-injection fuzz,
   damaged-data test, odd numbers and names, service-worker test, work-log merge and café size limits (offline, no emulators). `E2E_BROWSER=webkit` runs them in Safari's engine.
+- `npm run test:keyboard`: what you type stays above the on-screen keyboard, in every field and window, on phones and tablets (`keyboard.js`, the same file in both repos). A new bar fixed to the bottom must be hidden there while the keyboard is open.
 - Emulator ports (firebase.json): Firestore 8181, Auth 9199, hub 4410, logging 4510, UI off.
