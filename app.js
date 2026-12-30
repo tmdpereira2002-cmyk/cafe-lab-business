@@ -1827,15 +1827,6 @@ Object.keys(VIEWS).forEach(k=>{const f=VIEWS[k];VIEWS[k]=(...a)=>{try{const r=f(
 go();
 if(!ACCOUNT.uid)showLogin();else cloudCheck();
 window.__clbOK=true; // app-extras.js shows a rescue screen when the app didn't get this far
-/* service worker; when a new version takes over this open page, offer a reload. Not on the first visit:
-   clients.claim() also sets navigator.serviceWorker.controller when the very first service worker installs. */
-if("serviceWorker"in navigator){const hadSW=!!navigator.serviceWorker.controller;let shown=false;
- navigator.serviceWorker.register("sw.js").catch(()=>{});
- navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadSW||shown)return;shown=true;
-  const bar=document.createElement("div");bar.className="undoBar updBar";bar.setAttribute("role","status");
-  const t=document.createElement("span");t.textContent=T3("A new version of Café Lab Business is ready.","Er is een nieuwe versie van Café Lab Business.","Há uma nova versão do Café Lab Business.");
-  const b=document.createElement("button");b.type="button";b.textContent=T3("Reload","Vernieuwen","Recarregar");b.addEventListener("click",()=>location.reload());
-  bar.append(t,b);document.body.appendChild(bar)})}
 let deferredInstall=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e});addEventListener("appinstalled",()=>{deferredInstall=null;toast(T("Installed. Find Café Lab Business on your home screen.","Geïnstalleerd. Je vindt Café Lab Business op je beginscherm."))});
 /* Install bar: one clear way to install, or to get to Chrome when this browser can't install. */
 function installBar(o){
