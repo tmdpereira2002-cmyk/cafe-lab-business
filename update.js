@@ -30,8 +30,13 @@
  // Very rarely (after a download that failed) Safari starts the next one and then nothing happens, for as long as the browser runs.
  // A download that is only slow answers; one that hangs doesn't, and asking for it at another address starts it again.
  let again=false;
+ const restart=()=>{if(again)return;again=true;SW.register("./sw.js?again=1").catch(()=>{})};
  const alive=w=>new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=()=>ok(true);setTimeout(()=>ok(false),3000);w.postMessage("alive",[c.port2])});
- async function hangs(w){await wait(10000);if(again||w.state!=="installing"||await alive(w)||w.state!=="installing")return;again=true;SW.register("./sw.js?again=1").catch(()=>{})}
+ async function hangs(w){await wait(10000);if(again||w.state!=="installing"||await alive(w)||w.state!=="installing")return;restart()}
+ // The same, when Safari doesn't even show this page that a download has started: the website has another version, but nothing comes.
+ async function lost(){const mine=root.dataset.release,quiet=()=>!next&&!wants&&!again&&reg&&!reg.installing&&!reg.waiting;if(!mine||!quiet())return;
+  try{const v=/VERSION\s*=\s*"([^"]+)"/.exec(await(await fetch("./sw.js",{cache:"no-store"})).text());if(v&&v[1]!==mine&&quiet())restart()}catch(e){/* offline */}}
+ setTimeout(lost,14000);
  async function watch(w){hangs(w);if(await done(w)==="redundant"){if(!next&&++fails<=6){await wait(fails<3?2000:20000*fails);check(true)}return} // the download broke off: again later
   fails=0;if(reg.active&&reg.waiting)next=true;decide()}
  async function check(force){if(!reg||!force&&Date.now()-lastCheck<60000)return;lastCheck=Date.now();try{await reg.update();await wait(1500);await unseen()}catch(e){/* offline */}}

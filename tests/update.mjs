@@ -21,7 +21,7 @@ async function open(first = {}) {
     if (name === "sw.js") log.push(((Date.now() - t0) / 1000).toFixed(1) + (q.url.includes("again=1") ? " again" : "") + " asked, got " + send + (v.n ? ", files unfinished " + v.n : ""));
     let b = readFileSync(f), js = extname(f) === ".js";
     if (name === "sw.js") b = was ? String(readFileSync(join(root, "tests/old", APP.old))).replace('"./start.js",', "") : String(b).replace(/const VERSION\s*=\s*"([^"]+)"/, `const VERSION="$1-${send}"`).replace("e.waitUntil(fill())", `e.waitUntil(fill().then(()=>fetch("./__sw?${send}+installed"),x=>fetch("./__sw?${send}+"+encodeURIComponent(x)).then(()=>{throw x})))`);
-    if (name === "sw.js" && v.hangs && !q.url.includes("again=1") && send !== "A") b = 'self.addEventListener("install",e=>e.waitUntil(new Promise(()=>{})));//' + v.rel;
+    if (name === "sw.js" && v.hangs && !q.url.includes("again=1") && send !== "A") b = 'self.addEventListener("install",e=>e.waitUntil(new Promise(()=>{})));const VERSION="' + v.rel + '";';
     else if (js && name !== "sw.js") b = `(window.__rel=window.__rel||{})["${name}"]="${send}";\n` + (bad && name === "app.js" ? "throw new Error('broken')" : b) + (was && name === "config.js" ? '\nnavigator.serviceWorker.register("./sw.js");' : ""); // older versions registered it elsewhere
     if (name === "index.html") { b = String(b).replace("<title>", `<meta name="rel" content="${send}"><title>`); if (was) b = b.replace(/<script src="update\.js"[^>]*><\/script>/, ""); }
     if (v.slow && name === "app.js") await new Promise(r => setTimeout(r, v.slow));
@@ -81,9 +81,9 @@ async () => { // Safari sometimes doesn't show a finished download to the page t
   const t = await open(); await t.ctx.addInitScript(() => { if (sessionStorage.getItem("updSeen")) return; for (const k of ["installing", "waiting"]) Object.defineProperty(ServiceWorkerRegistration.prototype, k, { get: () => null }); });
   t.v.rel = "B"; await t.reopen(); await t.is("B", 40000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length); await t.end("finished download not shown"); },
 async () => { // Safari can start a download that never moves (about 1 in 150, after one that failed): it is asked for at another address, which freed every real one.
-  // A made-up one can't be freed (the engine waits for it), so this checks that the app asks, and stays complete meanwhile
-  const t = await open(); await t.ctx.addInitScript(() => { const real = ServiceWorkerContainer.prototype.register; window.__reg = []; ServiceWorkerContainer.prototype.register = function (u, ...a) { window.__reg.push(u); return real.call(this, u, ...a); }; });
-  t.v.hangs = true; t.v.rel = "B"; await t.reopen(); await t.p.waitForFunction(() => window.__reg.includes("./sw.js?again=1"), null, { timeout: 25000 }).catch(e => why(t.p, [t.seen, t.log], e)); await t.is("A"); await t.ctx.close(); t.stop(); console.log("ok download stands still"); },
+  // A made-up one can't be freed (the engine waits for it), so this checks that the app asks, and stays complete meanwhile. Also when the page can't see the download, as Safari sometimes does
+  for (const hidden of [false, true]) { const t = await open(); await t.ctx.addInitScript(hidden => { if (hidden) Object.defineProperty(ServiceWorkerRegistration.prototype, "installing", { get: () => null }); const real = ServiceWorkerContainer.prototype.register; window.__reg = []; ServiceWorkerContainer.prototype.register = function (u, ...a) { window.__reg.push(u); return real.call(this, u, ...a); }; }, hidden);
+  t.v.hangs = true; t.v.rel = "B"; await t.reopen(); await t.p.waitForFunction(() => window.__reg.includes("./sw.js?again=1"), null, { timeout: 25000 }).catch(e => why(t.p, [t.seen, t.log], e)); await t.is("A"); await t.ctx.close(); t.stop(); } console.log("ok download stands still"); },
 async () => { // a slow download is not one that stands still: it is left alone
   const t = await open(); t.v.slow = 12000; t.v.rel = "B"; await t.reopen(); await t.is("B", 45000); assert.ok(!t.log.some(x => / again/.test(x)), "asked again: " + t.log); await t.end("slow download is left alone"); },
 ];
