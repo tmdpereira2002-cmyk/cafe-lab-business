@@ -27,24 +27,27 @@
  let reg=null,wants=false,next=false,fails=0,lastCheck=0,gone=0;
  const reload=()=>{if(Date.now()-gone<4000)return;gone=Date.now();location.reload();setTimeout(reload,5000)}; // again if a browser let the first one pass
  const done=w=>new Promise(ok=>{const f=()=>{if(/installed|activated|redundant/.test(w.state)){w.removeEventListener("statechange",f);ok(w.state)}};w.addEventListener("statechange",f);f()});
- async function watch(w){if(await done(w)==="redundant"){if(!next&&++fails<=5){await wait(20000*fails);check(true)}return} // the download broke off: again later
+ async function watch(w){if(await done(w)==="redundant"){if(!next&&++fails<=6){await wait(fails<3?2000:20000*fails);check(true)}return} // the download broke off: again later
   fails=0;if(reg.active&&reg.waiting)next=true;decide()}
  async function check(force){if(!reg||!force&&Date.now()-lastCheck<60000)return;lastCheck=Date.now();try{await reg.update()}catch(e){/* offline */}}
  SW.addEventListener("controllerchange",()=>{if(wants)reload();else if(had){next=true;decide()}had=true}); // had, not wants: another window switched, so this page is the old one
  function switchNow(){if(wants)return;wants=true;cover();const k=hook("keep");if(k!=null)store.set(KEEP,JSON.stringify(k));
   if(reg&&reg.waiting){reg.waiting.postMessage("skipWaiting");setTimeout(reload,5000)}else reload()}
- // ask for a new version at once: browsers do that by themselves too, but some only later or not every time
+ // Browsers look for a new version by themselves when a page opens, but not always. So ask as well, a moment later:
+ // two checks at the same moment can make Safari lose the download.
  const started=SW.register("./sw.js").then(r=>{reg=r;r.addEventListener("updatefound",()=>r.installing&&watch(r.installing));
-  if(r.installing)watch(r.installing);if(r.waiting&&r.active){next=true;decide()}if(whole)check(true);return r});started.catch(()=>{});
+  if(r.installing)watch(r.installing);if(r.waiting&&r.active){next=true;decide()}if(whole)wait(2500).then(()=>{if(!r.installing&&!r.waiting)check(true)});return r});started.catch(()=>{});
 
  const soon=p=>Promise.race([p,wait(8000).then(()=>{throw new Error("slow")})]); // nobody waits behind the cover for ever
+ // the new version, downloaded as a whole, or null when there is none. A download that breaks off gets two more tries.
+ async function newest(r){for(let n=0;n<3;n++){for(let i=0;i<8&&!r.installing&&!r.waiting;i++)await wait(300);
+   if(!r.installing&&!r.waiting)await soon(r.update());const w=r.installing||r.waiting;if(!w)return null;if(await done(w)==="installed")return w}return null}
 
  // ---------- a page from a service worker that still mixed files (before azul-55 and azul62): wait for the whole version, then open it
  if(whole)store.del(TRY);
  else if(had&&navigator.onLine!==false&&!store.get(TRY)&&store.set(TRY,"1")){
   window.stop();cover();wants=true;
-  (async()=>{try{const r=await soon(started);await Promise.race([r.update(),wait(8000)]);const w=r.installing||r.waiting;
-    if(w&&await Promise.race([done(w),wait(45000)])==="installed"){w.postMessage("skipWaiting");await wait(5000)}}catch(e){/* no connection: open what there is */}
+  (async()=>{try{const r=await soon(started),w=await Promise.race([newest(r),wait(45000)]);if(w){w.postMessage("skipWaiting");await wait(5000)}}catch(e){/* no connection: open what there is */}
    reload()})();return}
 
  // ---------- is this a good moment?
@@ -83,6 +86,6 @@
   if(ready()){store.del("startAgain");let k=store.get(KEEP);store.del(KEEP);if(k)try{k=JSON.parse(k);hook("restore",k)}catch(e){}decide();return}
   // it didn't start: look for a new version and open again, once. After that the rescue screen offers a way out.
   if(navigator.onLine===false||store.get("startAgain")||!store.set("startAgain","1"))return;
-  cover();try{const r=await soon(started);await Promise.race([r.update(),wait(8000)]);const w=r.installing||r.waiting;if(w){await Promise.race([done(w),wait(20000)]);wants=true;w.postMessage("skipWaiting");await wait(1500)}}catch(e){/* no service worker */}
+  cover();try{const r=await soon(started),w=await Promise.race([newest(r),wait(20000)]);if(w){wants=true;w.postMessage("skipWaiting");await wait(1500)}}catch(e){/* no service worker */}
   reload()},0));
 })();

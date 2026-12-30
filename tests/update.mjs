@@ -11,13 +11,15 @@ const APP = HOME ? { old: "sw-azul-53.js", ready: "cafeLabReady", store: "setup"
 const TYPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 const browser = await pw[KIND].launch();
 async function open(first = {}) {
-  const v = { rel: "A", old: !!first.old, broken: false, missing: "", slow: 0, down: false };
+  const v = { rel: "A", old: !!first.old, broken: false, missing: "", slow: 0, down: false }, log = [], t0 = Date.now();
   const server = createServer(async (q, s) => {
     if (v.down) return q.socket.destroy();
+    if (q.url.startsWith("/__sw")) { log.push(((Date.now() - t0) / 1000).toFixed(1) + " " + decodeURIComponent(q.url.slice(6))); return s.end(); }
     const name = new URL(q.url, "http://x").pathname.replace(/^\/$/, "/index.html").slice(1), f = join(root, name), send = v.rel, was = v.old, bad = v.broken;
     if (!existsSync(f) || v.missing === name || (was && name === "update.js")) { s.writeHead(404); return s.end(); }
+    if (name === "sw.js") log.push(((Date.now() - t0) / 1000).toFixed(1) + " asked, got " + send);
     let b = readFileSync(f), js = extname(f) === ".js";
-    if (name === "sw.js") b = was ? String(readFileSync(join(root, "tests/old", APP.old))).replace('"./start.js",', "") : String(b).replace(/const VERSION\s*=\s*"([^"]+)"/, `const VERSION="$1-${send}"`);
+    if (name === "sw.js") b = was ? String(readFileSync(join(root, "tests/old", APP.old))).replace('"./start.js",', "") : String(b).replace(/const VERSION\s*=\s*"([^"]+)"/, `const VERSION="$1-${send}"`).replace("e.waitUntil(fill())", `e.waitUntil(fill().then(()=>fetch("./__sw?${send}+installed"),x=>fetch("./__sw?${send}+"+encodeURIComponent(x)).then(()=>{throw x})))`);
     else if (js) b = `(window.__rel=window.__rel||{})["${name}"]="${send}";\n` + (bad && name === "app.js" ? "throw new Error('broken')" : b) + (was && name === "config.js" ? '\nnavigator.serviceWorker.register("./sw.js");' : ""); // older versions registered it elsewhere
     if (name === "index.html") { b = String(b).replace("<title>", `<meta name="rel" content="${send}"><title>`); if (was) b = b.replace(/<script src="update\.js"[^>]*><\/script>/, ""); }
     if (v.slow && name === "app.js") await new Promise(r => setTimeout(r, v.slow));
@@ -29,7 +31,7 @@ async function open(first = {}) {
   await ctx.exposeBinding("__seen", (_, x) => { seen.push(x); });
   await ctx.addInitScript(k => addEventListener("load", () => setTimeout(() => window.__seen({ page: document.querySelector("meta[name=rel]")?.content, files: [...new Set(Object.values(window.__rel || {}))].join(""), ready: !!window[k], cover: !!document.getElementById("updCover") }), 50)), APP.ready);
   await ctx.addInitScript(([k, home]) => { if (localStorage.getItem("keepMe")) return; localStorage.setItem("keepMe", "1"); localStorage.setItem(k, JSON.stringify(home ? { lang: "en", done: true } : { lang: "en" })); localStorage.setItem("cafeLabInstallHide", "1"); localStorage.setItem("cafeLabBusinessInstallHide", "1"); }, [APP.store, HOME]);
-  const t = { ctx, seen, v, url, stop: () => server.close(), get p() { return p; }, async reopen() { await p.close(); p = await ctx.newPage(); await p.goto(url); }, async is(r, ms = 25000) { await p.waitForFunction(([r, k]) => document.querySelector("meta[name=rel]")?.content === r && window[k] && !document.getElementById("updCover"), [r, APP.ready], { timeout: ms }).catch(e => why(p, seen, e)); assert.deepEqual(await p.evaluate(() => [...new Set(Object.values(window.__rel))]), [r]); },
+  const t = { ctx, seen, log, v, url, stop: () => server.close(), get p() { return p; }, async reopen() { await p.close(); p = await ctx.newPage(); await p.goto(url); }, async is(r, ms = 25000) { await p.waitForFunction(([r, k]) => document.querySelector("meta[name=rel]")?.content === r && window[k] && !document.getElementById("updCover"), [r, APP.ready], { timeout: ms }).catch(e => why(p, [seen, log], e)); assert.deepEqual(await p.evaluate(() => [...new Set(Object.values(window.__rel))]), [r]); },
     async end(name) { for (const s of seen) assert.ok(s.cover || s.files === s.page, name + ": old and new files on one page " + JSON.stringify(seen)); assert.equal(await p.evaluate(() => localStorage.getItem("keepMe")), "1"); await ctx.close(); server.close(); console.log("ok " + name); } };
   await p.goto(url); await p.waitForFunction(k => window[k], APP.ready); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller);
   if (!first.old) { await t.reopen(); await t.is("A"); } return t;
@@ -68,7 +70,7 @@ async () => { // two windows: the other one follows, and is never left with half
 async () => { // the browser cleared the saved files: they come back
   const t = await open(); await t.p.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); }); await t.reopen(); await t.is("A"); await t.p.waitForFunction(async () => { for (const k of await caches.keys()) if (await (await caches.open(k)).match("./index.html")) return true; return false; }); t.v.down = true; await t.reopen(); await t.is("A"); await t.end("saved files cleared"); },
 async () => { // a release that really is broken: the way out shows, no endless loop, and the repaired release arrives by itself
-  const t = await open(); t.v.rel = "B"; t.v.broken = true; await t.reopen(); await t.p.waitForFunction(s => document.querySelector(s) && !document.getElementById("updCover") && document.querySelector("meta[name=rel]").content === "B", APP.failed, { timeout: 45000 }).catch(e => why(t.p, t.seen, e)); await t.p.waitForTimeout(3000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length);
+  const t = await open(); t.v.rel = "B"; t.v.broken = true; await t.reopen(); await t.p.waitForFunction(s => document.querySelector(s) && !document.getElementById("updCover") && document.querySelector("meta[name=rel]").content === "B", APP.failed, { timeout: 45000 }).catch(e => why(t.p, [t.seen, t.log], e)); await t.p.waitForTimeout(3000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length);
   t.v.broken = false; t.v.rel = "C"; await check(t.p); await t.is("C"); await t.end("broken release repaired"); },
 ];
 const only = process.argv[2]; // side by side; a number runs one of them
