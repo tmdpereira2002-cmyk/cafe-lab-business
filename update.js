@@ -33,8 +33,9 @@
  SW.addEventListener("controllerchange",()=>{if(wants)reload();else if(had){next=true;decide()}had=true}); // had, not wants: another window switched, so this page is the old one
  function switchNow(){if(wants)return;wants=true;cover();const k=hook("keep");if(k!=null)store.set(KEEP,JSON.stringify(k));
   if(reg&&reg.waiting){reg.waiting.postMessage("skipWaiting");setTimeout(reload,5000)}else reload()}
- const started=SW.register("./sw.js").then(r=>{reg=r;lastCheck=Date.now();r.addEventListener("updatefound",()=>r.installing&&watch(r.installing));
-  if(r.installing)watch(r.installing);if(r.waiting&&r.active){next=true;decide()}return r});started.catch(()=>{});
+ // ask for a new version at once: browsers do that by themselves too, but some only later or not every time
+ const started=SW.register("./sw.js").then(r=>{reg=r;r.addEventListener("updatefound",()=>r.installing&&watch(r.installing));
+  if(r.installing)watch(r.installing);if(r.waiting&&r.active){next=true;decide()}if(whole)check(true);return r});started.catch(()=>{});
 
  // ---------- a page from a service worker that still mixed files (before azul-55 and azul62): wait for the whole version, then open it
  if(whole)store.del(TRY);
