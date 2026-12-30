@@ -24,8 +24,8 @@
   Object.assign(d.style,{position:"fixed",inset:"0",zIndex:"10000",display:"grid",placeItems:"center",padding:"24px",textAlign:"center",background:dark?"#14110f":"#f2f0ea",color:dark?"#f3efe8":"#1b1a17",font:"600 18px system-ui,sans-serif"});root.append(d)}
 
  // ---------- the new version
- let reg=null,wants=false,next=false,fails=0,lastCheck=0,gone=false;
- const reload=()=>{if(gone)return;gone=true;location.reload()};
+ let reg=null,wants=false,next=false,fails=0,lastCheck=0,gone=0;
+ const reload=()=>{if(Date.now()-gone<4000)return;gone=Date.now();location.reload();setTimeout(reload,5000)}; // again if a browser let the first one pass
  const done=w=>new Promise(ok=>{const f=()=>{if(/installed|activated|redundant/.test(w.state)){w.removeEventListener("statechange",f);ok(w.state)}};w.addEventListener("statechange",f);f()});
  async function watch(w){if(await done(w)==="redundant"){if(!next&&++fails<=5){await wait(20000*fails);check(true)}return} // the download broke off: again later
   fails=0;if(reg.active&&reg.waiting)next=true;decide()}
@@ -37,11 +37,13 @@
  const started=SW.register("./sw.js").then(r=>{reg=r;r.addEventListener("updatefound",()=>r.installing&&watch(r.installing));
   if(r.installing)watch(r.installing);if(r.waiting&&r.active){next=true;decide()}if(whole)check(true);return r});started.catch(()=>{});
 
+ const soon=p=>Promise.race([p,wait(8000).then(()=>{throw new Error("slow")})]); // nobody waits behind the cover for ever
+
  // ---------- a page from a service worker that still mixed files (before azul-55 and azul62): wait for the whole version, then open it
  if(whole)store.del(TRY);
  else if(had&&navigator.onLine!==false&&!store.get(TRY)&&store.set(TRY,"1")){
   window.stop();cover();wants=true;
-  (async()=>{try{const r=await started;await Promise.race([r.update(),wait(8000)]);const w=r.installing||r.waiting;
+  (async()=>{try{const r=await soon(started);await Promise.race([r.update(),wait(8000)]);const w=r.installing||r.waiting;
     if(w&&await Promise.race([done(w),wait(45000)])==="installed"){w.postMessage("skipWaiting");await wait(5000)}}catch(e){/* no connection: open what there is */}
    reload()})();return}
 
@@ -81,6 +83,6 @@
   if(ready()){store.del("startAgain");let k=store.get(KEEP);store.del(KEEP);if(k)try{k=JSON.parse(k);hook("restore",k)}catch(e){}decide();return}
   // it didn't start: look for a new version and open again, once. After that the rescue screen offers a way out.
   if(navigator.onLine===false||store.get("startAgain")||!store.set("startAgain","1"))return;
-  cover();try{const r=await started;await Promise.race([r.update(),wait(8000)]);const w=r.installing||r.waiting;if(w){await Promise.race([done(w),wait(20000)]);wants=true;w.postMessage("skipWaiting");await wait(1500)}}catch(e){/* no service worker */}
+  cover();try{const r=await soon(started);await Promise.race([r.update(),wait(8000)]);const w=r.installing||r.waiting;if(w){await Promise.race([done(w),wait(20000)]);wants=true;w.postMessage("skipWaiting");await wait(1500)}}catch(e){/* no service worker */}
   reload()},0));
 })();
