@@ -246,7 +246,7 @@ const GRINDERS=[
 const burr=b=>S.lang==="nl"?b.replace("ceramic ","keramisch ").replace("large flat","groot vlak").replace("industrial","industrieel").replace("flat","vlak").replace("conical","conisch"):S.lang==="pt"?b.replace("ceramic flat","planas cerâmicas").replace("large flat","planas grandes").replace("industrial","industriais").replace("flat","planas").replace("conical","cónicas"):b;
 const mach=()=>allM().find(m=>m.id===S.machine)||MACHINES[0];
 const grind=()=>allG().find(g=>g.id===S.grinder)||GRINDERS[0];
-const mtype=m=>m.type.map(k=>L(TYPES[k])).join(", ");
+const mtype=m=>m.type.map(k=>L(own(TYPES,k))).filter(Boolean).join(", ");
 
 /* ---------- training and routines ---------- */
 const SKILLS=[
