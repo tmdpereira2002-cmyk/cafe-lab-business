@@ -13,7 +13,8 @@ const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLo
 
 // ---------- data loading
 const got={};
-function need(file){return got[file]||(got[file]=new Promise((ok,no)=>{const s=document.createElement("script");s.src="lib/"+file+".js";s.onload=()=>ok();s.onerror=()=>{delete got[file];s.remove();no(new Error("load"))};document.head.appendChild(s)}))}
+const release=()=>{const v=document.documentElement.dataset.release;return v?"?v="+v:""}; // sw.js: never an older copy from the browser's memory
+function need(file){return got[file]||(got[file]=new Promise((ok,no)=>{const s=document.createElement("script");s.src="lib/"+file+".js"+release();s.onload=()=>ok();s.onerror=()=>{delete got[file];s.remove();no(new Error("load"))};document.head.appendChild(s)}))}
 const D=()=>window.LIB||{};
 const K=()=>window.KNOW||{topics:[],origins:[],world:[],facts:[],icons:[]};
 
