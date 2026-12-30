@@ -51,7 +51,7 @@ async () => { // the release people have now mixed files: the first opening afte
 async () => { // the same without a working download: it still opens
   const t = await open({ old: true }); await t.reopen(); t.v.old = false; t.v.missing = "ui-kit.js"; await t.reopen(); await t.p.waitForFunction(k => window[k] && !document.getElementById("updCover"), APP.ready, { timeout: 30000 }); await t.ctx.close(); t.stop(); console.log("ok old version, download fails"); },
 async () => { // opened: the new version comes by itself, on the same tab and at the same place
-  const t = await open(); t.v.rel = "B"; t.v.slow = 1500; await t.reopen(); await t.p.waitForFunction(k => window[k], APP.ready); await closeWindows(t.p);
+  const t = await open(); t.v.rel = "B"; t.v.slow = 5000; await t.reopen(); await t.p.waitForFunction(k => window[k], APP.ready); await closeWindows(t.p);
   if (HOME) { await t.p.tap('nav [data-g="learn"]'); await t.p.evaluate(() => scrollTo(0, 300)); }
   await t.is("B"); if (HOME) { await t.p.waitForFunction(() => page === "learn" && Math.abs(scrollY - 300) < 5); }
   assert.equal(await bar(t.p).count(), 0); await t.end("opened: arrives by itself"); },
