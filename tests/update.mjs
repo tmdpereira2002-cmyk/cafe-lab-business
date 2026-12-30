@@ -1,0 +1,73 @@
+// Updates arrive complete, by themselves, and never disturb anyone. The same file in both repos. Run: npm run test:update
+// Every file the server sends carries the release it belongs to (A, B…), so a page made of two releases is caught at once.
+import { createRequire } from "node:module";
+const pw = createRequire(import.meta.url)("playwright");
+import { createServer } from "node:http";
+import { readFileSync, existsSync } from "node:fs";
+import { join, extname } from "node:path";
+import assert from "node:assert/strict";
+const root = new URL("..", import.meta.url).pathname, HOME = existsSync(join(root, "rescue.js")), KIND = process.env.E2E_BROWSER || "chromium";
+const APP = HOME ? { old: "sw-azul-53.js", ready: "cafeLabReady", store: "setup", failed: "#rescue", lost: ["art.js"] } : { old: "sw-azul61.js", ready: "__clbOK", store: "cafeWork:guest", failed: "#startFail", lost: ["art.js"] };
+const TYPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
+const browser = await pw[KIND].launch();
+async function open(first = {}) {
+  const v = { rel: "A", old: !!first.old, broken: false, missing: "", slow: 0, down: false };
+  const server = createServer(async (q, s) => {
+    if (v.down) return q.socket.destroy();
+    const name = new URL(q.url, "http://x").pathname.replace(/^\/$/, "/index.html").slice(1), f = join(root, name), send = v.rel, was = v.old, bad = v.broken;
+    if (!existsSync(f) || v.missing === name || (was && name === "update.js")) { s.writeHead(404); return s.end(); }
+    let b = readFileSync(f), js = extname(f) === ".js";
+    if (name === "sw.js") b = was ? String(readFileSync(join(root, "tests/old", APP.old))).replace('"./start.js",', "") : String(b).replace(/const VERSION\s*=\s*"([^"]+)"/, `const VERSION="$1-${send}"`);
+    else if (js) b = `(window.__rel=window.__rel||{})["${name}"]="${send}";\n` + (bad && name === "app.js" ? "throw new Error('broken')" : b) + (was && name === "config.js" ? '\nnavigator.serviceWorker.register("./sw.js");' : ""); // older versions registered it elsewhere
+    if (name === "index.html") { b = String(b).replace("<title>", `<meta name="rel" content="${send}"><title>`); if (was) b = b.replace(/<script src="update\.js"[^>]*><\/script>/, ""); }
+    if (v.slow && name === "app.js") await new Promise(r => setTimeout(r, v.slow));
+    s.writeHead(200, { "content-type": TYPE[extname(f)] || "application/octet-stream", "cache-control": "max-age=600" }); s.end(b);
+  });
+  await new Promise(r => server.listen(0, "127.0.0.1", r)); const url = `http://127.0.0.1:${server.address().port}/`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" }), seen = []; let p = await ctx.newPage();
+  await ctx.route("**/*", r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
+  await ctx.exposeBinding("__seen", (_, x) => { seen.push(x); });
+  await ctx.addInitScript(k => addEventListener("load", () => setTimeout(() => window.__seen({ page: document.querySelector("meta[name=rel]")?.content, files: [...new Set(Object.values(window.__rel || {}))].join(""), ready: !!window[k], cover: !!document.getElementById("updCover") }), 50)), APP.ready);
+  await ctx.addInitScript(([k, home]) => { if (localStorage.getItem("keepMe")) return; localStorage.setItem("keepMe", "1"); localStorage.setItem(k, JSON.stringify(home ? { lang: "en", done: true } : { lang: "en" })); localStorage.setItem("cafeLabInstallHide", "1"); localStorage.setItem("cafeLabBusinessInstallHide", "1"); }, [APP.store, HOME]);
+  const t = { ctx, seen, v, url, stop: () => server.close(), get p() { return p; }, async reopen() { await p.close(); p = await ctx.newPage(); await p.goto(url); }, async is(r, ms = 25000) { await p.waitForFunction(([r, k]) => document.querySelector("meta[name=rel]")?.content === r && window[k] && !document.getElementById("updCover"), [r, APP.ready], { timeout: ms }); assert.deepEqual(await p.evaluate(() => [...new Set(Object.values(window.__rel))]), [r]); },
+    async end(name) { for (const s of seen) assert.ok(s.cover || s.files === s.page, name + ": old and new files on one page " + JSON.stringify(seen)); assert.equal(await p.evaluate(() => localStorage.getItem("keepMe")), "1"); await ctx.close(); server.close(); console.log("ok " + name); } };
+  await p.goto(url); await p.waitForFunction(k => window[k], APP.ready); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller);
+  if (!first.old) { await t.reopen(); await t.is("A"); } return t;
+}
+const closeWindows = p => p.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); document.getElementById("loginGate")?.remove(); });
+const check = p => p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); }); // what coming back to the app does
+const bar = p => p.locator("#updBar:visible");
+const run = (p, on) => p.evaluate(on => { if (typeof timer !== "undefined") { timer = on ? { h: 0 } : null; } else shotT = on ? { t0: Date.now(), h: 0 } : null; }, on);
+
+const all = [
+async () => { // the release people have now mixed files: the first opening after it must already be complete
+  const t = await open({ old: true }); await t.reopen(); await t.p.waitForFunction(k => window[k], APP.ready); t.v.old = false; t.v.rel = "B"; await t.reopen(); await t.is("B");
+  assert.ok(await t.p.evaluate(() => document.documentElement.dataset.release)); t.v.down = true; await t.reopen(); await t.is("B"); await t.end("from the version that mixed files"); },
+async () => { // the same without a working download: it still opens
+  const t = await open({ old: true }); await t.reopen(); t.v.old = false; t.v.missing = "ui-kit.js"; await t.reopen(); await t.p.waitForFunction(k => window[k] && !document.getElementById("updCover"), APP.ready, { timeout: 30000 }); await t.ctx.close(); t.stop(); console.log("ok old version, download fails"); },
+async () => { // opened: the new version comes by itself, on the same tab and at the same place
+  const t = await open(); t.v.rel = "B"; t.v.slow = 1500; await t.reopen(); await t.p.waitForFunction(k => window[k], APP.ready); await closeWindows(t.p);
+  if (HOME) { await t.p.tap('nav [data-g="learn"]'); await t.p.evaluate(() => scrollTo(0, 300)); }
+  await t.is("B"); if (HOME) { await t.p.waitForFunction(() => page === "learn" && Math.abs(scrollY - 300) < 5); }
+  assert.equal(await bar(t.p).count(), 0); await t.end("opened: arrives by itself"); },
+async () => { // a running timer is left alone; when it stops the bar is there, and one tap updates
+  const t = await open(); await closeWindows(t.p); await run(t.p, true); t.v.rel = "B"; await check(t.p); await t.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting); await t.p.waitForTimeout(2500);
+  await t.is("A"); assert.equal(await bar(t.p).count(), 0); await t.p.locator("body").dispatchEvent("click"); await t.p.touchscreen.tap(200, 4); await run(t.p, false); await bar(t.p).waitFor(); await t.p.waitForTimeout(1200); await t.is("A");
+  await t.p.tap("#updBar button"); await t.is("B"); await t.end("timer running"); },
+async () => { // something typed: never by itself, and the bar warns first. Closing the app switches too
+  const t = await open(); await closeWindows(t.p); await t.p.evaluate(() => { const i = document.createElement("input"); i.id = "tst"; Object.assign(i.style, { position: "fixed", top: "0", left: "0", zIndex: 99 }); document.body.append(i); }); await t.p.locator("#tst").pressSequentially("hi"); t.v.rel = "B"; await check(t.p); await bar(t.p).waitFor(); await t.p.waitForTimeout(1500);
+  await t.p.tap("#updBar button"); await t.p.waitForTimeout(300); assert.equal(await t.p.inputValue("#tst"), "hi"); assert.match(await bar(t.p).innerText(), /lost/); await t.is("A"); await t.reopen(); await t.is("B"); await t.end("something typed"); },
+async () => { // one file missing: the whole version waits, the app stays complete and works offline
+  const t = await open(); t.v.rel = "B"; t.v.missing = APP.lost[0]; await t.reopen(); await t.p.waitForTimeout(2500); await t.is("A"); t.v.down = true; await t.reopen(); await t.is("A"); t.v.down = false; t.v.missing = ""; await t.reopen(); await t.is("B"); await t.end("download broken off"); },
+async () => { // two windows: the other one follows, and is never left with half of each
+  const t = await open(); await closeWindows(t.p); const q = await t.ctx.newPage(); await q.goto(t.url); await q.waitForFunction(k => window[k], APP.ready); await closeWindows(q); t.v.rel = "B"; await check(t.p);
+  for (const x of [t.p, q]) await x.waitForFunction(() => document.querySelector("meta[name=rel]")?.content === "B", null, { timeout: 25000 }); await t.is("B"); await t.end("two windows"); },
+async () => { // the browser cleared the saved files: they come back
+  const t = await open(); await t.p.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); }); await t.reopen(); await t.is("A"); await t.p.waitForFunction(async () => { for (const k of await caches.keys()) if (await (await caches.open(k)).match("./index.html")) return true; return false; }); t.v.down = true; await t.reopen(); await t.is("A"); await t.end("saved files cleared"); },
+async () => { // a release that really is broken: the way out shows, no endless loop, and the repaired release arrives by itself
+  const t = await open(); t.v.rel = "B"; t.v.broken = true; await t.reopen(); await t.p.waitForFunction(s => document.querySelector(s) && !document.getElementById("updCover") && document.querySelector("meta[name=rel]").content === "B", APP.failed, { timeout: 30000 }); await t.p.waitForTimeout(3000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length);
+  t.v.broken = false; t.v.rel = "C"; await check(t.p); await t.is("C"); await t.end("broken release repaired"); },
+];
+const only = process.argv[2]; // side by side; a number runs one of them
+const res = await Promise.allSettled(all.filter((_, i) => only === undefined || +only === i).map((f, i) => f().catch(e => { console.error("FAIL " + (only ?? i) + " " + String(e.stack).slice(0, 700)); throw e; })));
+await browser.close(); if (res.some(r => r.status === "rejected")) process.exit(1); console.log("update: all good"); process.exit(0);
