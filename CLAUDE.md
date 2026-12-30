@@ -44,6 +44,7 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 
 ## Commands
 
+- **GitHub runs the tests by itself** (`.github/workflows/tests.yml`): on a pull request in groups side by side, about 3 minutes, one result called `test`; the damaged-data test in the Safari engine runs only after the merge to `main`. A branch without a pull request isn't tested. Locally, run only the tests your change touches. After a merge, check the `tests` run on `main` and fix what fails there first. A new test script must be added to a group in that file.
 - `npm run build`: rebuild `cloud.js` from `src/cloud.js`.
 - `npm test`: Firestore rules tests (starts the Firestore emulator).
 - `npm run e2e`: end-to-end test in Chromium and WebKit (starts the Auth and Firestore emulators).
