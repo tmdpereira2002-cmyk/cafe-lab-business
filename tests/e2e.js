@@ -157,7 +157,7 @@ async function run(BROWSER, base) {
     ok(f1 && f1 === f2, 'password reset answers the same for any e-mail: ' + f1);
 
     /* 4. the manager makes staff logins */
-    await show(A.p, 'setup');
+    await show(A.p, 'staff');
     const makeLogin = async (name, pass) => {
       await A.p.fill('#slName', name); await A.p.fill('#slPass', pass); await A.p.click('#slMake');
       await A.p.waitForFunction(n => { const o = document.querySelector('#slOut'); return o && o.textContent.includes(n); }, name, { timeout: 30000 });
@@ -175,7 +175,7 @@ async function run(BROWSER, base) {
     const B = await open('Ana');
     await signIn(B, ana, 'ana-pass-12');
     must(await signedIn(B.p), 'Ana signs in with her username');
-    ok(await B.p.evaluate(() => ACCOUNT.kind === 'staff' && S.role === 'trainee' && S.me === 'Ana' && document.getElementById('roleBoss').parentElement.hidden && !MENUS.trainee.some(m => m[0] === 'setup')), 'Ana is a barista: no manager view, no café setup, her name only');
+    ok(await B.p.evaluate(() => ACCOUNT.kind === 'staff' && S.role === 'trainee' && S.me === 'Ana' && !document.getElementById('roleBoss') && !document.getElementById('roleTrainee') && !MENUS.trainee.some(m => m[0] === 'setup')), 'Ana is a barista: no manager view, no café setup, her name only');
     await show(B.p, 'routine');
     ok(await B.p.evaluate(() => !document.querySelector('.rPen,#addSec,[data-add],#rReset')), 'routines: no edit, add or reset controls for staff');
     await show(B.p, 'dial'); await B.p.waitForSelector('#dLog');
