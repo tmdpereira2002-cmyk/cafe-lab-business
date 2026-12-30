@@ -53,7 +53,9 @@
   if(reg&&reg.waiting){reg.waiting.postMessage("skipWaiting");setTimeout(reload,5000)}else reload()}
  // Browsers look for a new version by themselves when a page opens, but not always. So ask as well, a moment later:
  // two checks at the same moment can make Safari lose the download.
- const started=SW.register("./sw.js").then(r=>{reg=r;r.addEventListener("updatefound",()=>r.installing&&watch(r.installing));
+ // Registering waits behind a download that hangs, so after 3 seconds take what is already there.
+ const there=wait(3000).then(()=>SW.getRegistration()).then(r=>r||new Promise(()=>{}));
+ const started=Promise.race([SW.register("./sw.js"),there]).then(r=>{reg=r;r.addEventListener("updatefound",()=>r.installing&&watch(r.installing));
   if(r.installing)watch(r.installing);if(r.waiting&&r.active){next=true;decide()}if(whole)wait(2500).then(()=>{if(!r.installing&&!r.waiting)check(true)});return r});started.catch(()=>{});
 
  const soon=p=>Promise.race([p,wait(8000).then(()=>{throw new Error("slow")})]); // nobody waits behind the cover for ever
