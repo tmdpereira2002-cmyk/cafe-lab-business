@@ -40,7 +40,6 @@
   if(reg&&reg.waiting){reg.waiting.postMessage("skipWaiting");setTimeout(reload,5000)}else reload()}
  // Browsers look for a new version by themselves when a page opens, but not always. So ask as well, a moment later:
  // two checks at the same moment can make Safari lose the download.
- const before=had||whole?null:SW.getRegistration().catch(()=>null); // asked before registering: was there one already?
  const started=SW.register("./sw.js").then(r=>{reg=r;r.addEventListener("updatefound",()=>r.installing&&watch(r.installing));
   if(r.installing)watch(r.installing);if(r.waiting&&r.active){next=true;decide()}if(whole)wait(2500).then(()=>{if(!r.installing&&!r.waiting)check(true)});return r});started.catch(()=>{});
 
@@ -54,13 +53,10 @@
 
  // ---------- a page from a service worker that still mixed files (before azul-55 and azul62): wait for the whole version, then open it
  if(whole)store.del(TRY);
- else if(had){if(mixed(true))return}
- // Safari sometimes opens a page without its service worker, and then takes older files from the browser's own memory: the same cure
- else{before.then(r=>{if(r&&r.active)mixed(false)});
-  if(window.PerformanceObserver)try{const o=new PerformanceObserver(l=>{if(l.getEntries().some(x=>x.initiatorType==="script"&&x.name.startsWith(location.origin)&&x.transferSize===0&&x.decodedBodySize>0)){o.disconnect();mixed(false)}});o.observe({type:"resource",buffered:true})}catch(e){}}
- function mixed(sure){if(navigator.onLine===false||store.get(TRY)||!store.set(TRY,"1"))return false;
+ else if(had&&mixed())return;
+ function mixed(){if(navigator.onLine===false||store.get(TRY)||!store.set(TRY,"1"))return false;
   window.stop();cover();wants=true;
-  (async()=>{try{const r=await soon(started),w=await Promise.race([newest(r,sure),wait(45000)]);if(w){w.postMessage("skipWaiting");await wait(5000)}}catch(e){/* no connection: open what there is */}
+  (async()=>{try{const r=await soon(started),w=await Promise.race([newest(r,true),wait(45000)]);if(w){w.postMessage("skipWaiting");await wait(5000)}}catch(e){/* no connection: open what there is */}
    reload()})();return true}
 
  // ---------- is this a good moment?

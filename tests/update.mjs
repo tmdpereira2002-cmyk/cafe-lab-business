@@ -49,9 +49,9 @@ const all = [
 async () => { // the release people have now mixed files: the first opening after it must already be complete
   const t = await open({ old: true }); await t.reopen(); await t.p.waitForFunction(k => window[k], APP.ready); t.v.old = false; t.v.rel = "B"; await t.reopen();
   // on a very slow connection the old service worker still opens its own old page: the new version is there the next time
-  await t.p.waitForFunction(() => document.querySelector("meta[name=rel]")); if (!(await t.p.locator("script[src='update.js']").count()) && await t.p.evaluate(() => document.querySelector("meta[name=rel]").content === "A")) { await t.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting); await t.reopen(); }
+  await t.p.waitForFunction(() => document.querySelector("meta[name=rel]")); if (!(await t.p.locator("script[src^='update.js']").count()) && await t.p.evaluate(() => document.querySelector("meta[name=rel]").content === "A")) { await t.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting); await t.reopen(); }
   await t.is("B", 60000);
-  assert.ok(await t.p.evaluate(() => document.documentElement.dataset.release)); t.v.down = true; await t.reopen(); await t.is("B"); await t.end("from the version that mixed files"); },
+  assert.ok(await t.p.evaluate(() => document.documentElement.dataset.release && [...document.querySelectorAll("script[src],link[rel=stylesheet]")].every(x => (x.src || x.href).endsWith("?v=" + document.documentElement.dataset.release)))); t.v.down = true; await t.reopen(); await t.is("B"); await t.end("from the version that mixed files"); },
 async () => { // the same without a working download: it still opens
   const t = await open({ old: true }); await t.reopen(); t.v.old = false; t.v.missing = "ui-kit.js"; await t.reopen(); await t.p.waitForFunction(k => window[k] && !document.getElementById("updCover"), APP.ready, { timeout: 60000 }); await t.ctx.close(); t.stop(); console.log("ok old version, download fails"); },
 async () => { // opened: the new version comes by itself, on the same tab and at the same place
@@ -76,10 +76,6 @@ async () => { // the browser cleared the saved files: they come back
 async () => { // a release that really is broken: the way out shows, no endless loop, and the repaired release arrives by itself
   const t = await open(); t.v.rel = "B"; t.v.broken = true; await t.reopen(); await t.p.waitForFunction(s => document.querySelector(s) && !document.getElementById("updCover") && document.querySelector("meta[name=rel]").content === "B", APP.failed, { timeout: 45000 }).catch(e => why(t.p, [t.seen, t.log], e)); await t.p.waitForTimeout(3000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length);
   t.v.broken = false; t.v.rel = "C"; await check(t.p); await t.is("C"); await t.end("broken release repaired"); },
-async () => { // Safari sometimes opens the page without its service worker, so the old files come along unnoticed
-  const t = await open({ old: true }); await t.reopen(); await t.p.waitForFunction(k => window[k], APP.ready);
-  await t.ctx.addInitScript(() => { const real = Object.getOwnPropertyDescriptor(ServiceWorkerContainer.prototype, "controller").get; Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get() { return document.documentElement.dataset.release ? real.call(this) : null; } }); });
-  t.v.old = false; t.v.rel = "B"; await t.reopen("commit"); await t.is("B", 60000); assert.ok(await t.p.evaluate(() => document.documentElement.dataset.release)); await t.end("opened without its service worker"); },
 async () => { // Safari sometimes doesn't show a finished download to the page that was opening: only a reloaded page sees it
   const t = await open(); await t.ctx.addInitScript(() => { if (sessionStorage.getItem("updSeen")) return; for (const k of ["installing", "waiting"]) Object.defineProperty(ServiceWorkerRegistration.prototype, k, { get: () => null }); });
   t.v.rel = "B"; await t.reopen(); await t.is("B", 40000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length); await t.end("finished download not shown"); },
