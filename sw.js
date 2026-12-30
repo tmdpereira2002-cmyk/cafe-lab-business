@@ -2,7 +2,7 @@
 // A version is saved as a whole and used as a whole: every file comes from the same release, never a mix of old and new.
 // So a change only reaches phones when VERSION goes up. Bump it on every release (npm run check:version, also run by GitHub),
 // and add every new file the app needs offline to SHELL.
-const VERSION="azul64";const CACHE="clbiz-"+VERSION;
+const VERSION="azul65";const CACHE="clbiz-"+VERSION;
 const SHELL=["./index.html","./update.js","./app.js","./art.js","./cafe-plus.js","./app-extras.js","./keyboard.js","./theme.css","./biz.css","./icons.js","./library.js","./milk.js","./ui-kit.js","./config.js","./cloud.js","./manifest.webmanifest","./icon-v2-192.png","./icon-v2-512.png","./icon-v2-maskable-512.png","./apple-touch-icon.png","./favicon-48.png","./fonts.css","./fonts/bricolage-grotesque-latin-ext-wdth-normal.woff2","./fonts/bricolage-grotesque-latin-wdth-normal.woff2","./fonts/bricolage-grotesque-vietnamese-wdth-normal.woff2","./fonts/geist-mono-latin-ext-wght-normal.woff2","./fonts/geist-mono-latin-wght-normal.woff2","./fonts/instrument-sans-latin-ext-wght-normal.woff2","./fonts/instrument-sans-latin-wght-normal.woff2","./privacy.html","./terms.html","./processing-agreement.html","./contact.html","./licenses.html","./lib/decaf.js","./lib/history.js","./lib/learn.js","./lib/methods.js","./lib/preground.js","./lib/trad.js","./lib/words.js"];
 self.addEventListener("install",e=>{e.waitUntil(fill())});
 // Get the whole version first, then save it. The ?v= makes the web server hand out this version, not a copy it kept of an older one.
@@ -17,7 +17,7 @@ async function fill(){
 // Safari can otherwise take an older one with the same name from its own memory, without asking here.
 const stamp=async r=>new Response((await r.text()).replace("<html",`<html data-release="${VERSION}"`).replace(/(<script\b[^>]*? src="|<link rel="stylesheet" href=")([\w.\/-]+\.(?:js|css))"/g,`$1$2?v=${VERSION}"`),{headers:{"content-type":"text/html; charset=utf-8"}});
 // No skipWaiting here: update.js asks for it at a moment that disturbs nobody. Until then an open page keeps its own files.
-self.addEventListener("message",e=>{if(e.data==="skipWaiting")e.waitUntil(self.skipWaiting())});
+self.addEventListener("message",e=>{if(e.data==="skipWaiting")e.waitUntil(self.skipWaiting());if(e.data==="alive"&&e.ports[0])e.ports[0].postMessage(true)});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("clbiz-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 let filling=null;
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin)return;

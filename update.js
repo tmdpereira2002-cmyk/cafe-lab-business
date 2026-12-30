@@ -27,7 +27,12 @@
  let reg=null,wants=false,next=false,fails=0,lastCheck=0,gone=0;
  const reload=()=>{if(Date.now()-gone<4000)return;gone=Date.now();location.reload();setTimeout(reload,5000)}; // again if a browser let the first one pass
  const done=w=>new Promise(ok=>{const f=()=>{if(/installed|activated|redundant/.test(w.state)){w.removeEventListener("statechange",f);ok(w.state)}};w.addEventListener("statechange",f);f()});
- async function watch(w){if(await done(w)==="redundant"){if(!next&&++fails<=6){await wait(fails<3?2000:20000*fails);check(true)}return} // the download broke off: again later
+ // Very rarely (after a download that failed) Safari starts the next one and then nothing happens, for as long as the browser runs.
+ // A download that is only slow answers; one that hangs doesn't, and asking for it at another address starts it again.
+ let again=false;
+ const alive=w=>new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=()=>ok(true);setTimeout(()=>ok(false),3000);w.postMessage("alive",[c.port2])});
+ async function hangs(w){await wait(10000);if(again||w.state!=="installing"||await alive(w)||w.state!=="installing")return;again=true;SW.register("./sw.js?again=1").catch(()=>{})}
+ async function watch(w){hangs(w);if(await done(w)==="redundant"){if(!next&&++fails<=6){await wait(fails<3?2000:20000*fails);check(true)}return} // the download broke off: again later
   fails=0;if(reg.active&&reg.waiting)next=true;decide()}
  async function check(force){if(!reg||!force&&Date.now()-lastCheck<60000)return;lastCheck=Date.now();try{await reg.update();await wait(1500);await unseen()}catch(e){/* offline */}}
  // Safari sometimes has the new version saved but never shows it to a page that was just opening. Its saved files give it away.
