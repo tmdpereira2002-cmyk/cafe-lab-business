@@ -75,6 +75,13 @@ async () => { // the browser cleared the saved files: they come back
 async () => { // a release that really is broken: the way out shows, no endless loop, and the repaired release arrives by itself
   const t = await open(); t.v.rel = "B"; t.v.broken = true; await t.reopen(); await t.p.waitForFunction(s => document.querySelector(s) && !document.getElementById("updCover") && document.querySelector("meta[name=rel]").content === "B", APP.failed, { timeout: 45000 }).catch(e => why(t.p, [t.seen, t.log], e)); await t.p.waitForTimeout(3000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length);
   t.v.broken = false; t.v.rel = "C"; await check(t.p); await t.is("C"); await t.end("broken release repaired"); },
+async () => { // Safari sometimes opens the page without its service worker, so the old files come along unnoticed
+  const t = await open({ old: true }); await t.reopen(); await t.p.waitForFunction(k => window[k], APP.ready);
+  await t.ctx.addInitScript(() => { const real = Object.getOwnPropertyDescriptor(ServiceWorkerContainer.prototype, "controller").get; Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get() { return document.documentElement.dataset.release ? real.call(this) : null; } }); });
+  t.v.old = false; t.v.rel = "B"; await t.reopen(); await t.is("B", 60000); assert.ok(await t.p.evaluate(() => document.documentElement.dataset.release)); await t.end("opened without its service worker"); },
+async () => { // Safari sometimes doesn't show a finished download to the page that was opening: only a reloaded page sees it
+  const t = await open(); await t.ctx.addInitScript(() => { if (performance.getEntriesByType("navigation")[0]?.type === "reload") return; for (const k of ["installing", "waiting"]) Object.defineProperty(ServiceWorkerRegistration.prototype, k, { get: () => null }); });
+  t.v.rel = "B"; await t.reopen(); await t.is("B", 40000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length); await t.end("finished download not shown"); },
 ];
 const only = process.argv[2]; // side by side; a number runs one of them
 const todo = all.map((f, i) => [f, i]).filter(([, i]) => only === undefined || +only === i); let bad = 0;
