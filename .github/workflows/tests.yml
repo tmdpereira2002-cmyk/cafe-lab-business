@@ -1,18 +1,65 @@
-# Runs the security tests on every push and pull request.
+# Runs the tests on every pull request and again on main after a merge.
+# The groups run side by side, so a pull request waits only for the slowest one (about 3 minutes, was 10).
+# The damaged-data test in the Safari engine runs after the merge, not on the pull request:
+# if it fails on main, fix it in the next change. To run everything on a branch: Actions > tests > Run workflow.
+# "test" at the end is the one result to look at (and to require, if main gets protected).
 # Actions are pinned to exact commits so a hijacked tag cannot run code here.
 name: tests
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  check:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Rules, build, end to end
+            browser: chromium
+            emulators: true
+            run: |
+              # cloud.js matches src/cloud.js (never edit cloud.js by hand)
+              npm run build
+              git diff --exit-code cloud.js
+              # no inline scripts or event handlers (blocked by the CSP)
+              if grep -nE '<script>|<script [^>]*>[^<]|\son[a-z]+="' index.html privacy.html terms.html processing-agreement.html contact.html licenses.html; then exit 1; fi
+              npm test
+              npm run e2e
+          - name: End to end (Safari engine)
+            browser: webkit
+            emulators: true
+            run: |
+              npm run e2e
+          - name: Damaged data
+            browser: chromium
+            run: |
+              npm run test:chaos
+          - name: Injection, offline, work logs
+            browser: chromium
+            run: |
+              npm run test:xss
+              npm run test:stress
+              npm run test:sw
+              npm run test:worklog
+              npm run test:plus
+          - name: Injection, offline, work logs (Safari engine)
+            browser: webkit
+            run: |
+              npm run test:xss
+              npm run test:stress
+              npm run test:sw
+              npm run test:worklog
+              npm run test:plus
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,25 +68,70 @@ jobs:
         with:
           node-version: 24
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.emulators
         with:
           distribution: temurin
           java-version: 21
       - name: Install
+        run: npm ci
+      - name: Install the browser
         run: |
-          npm ci
-          npx playwright install --with-deps chromium webkit
-      - name: cloud.js matches src/cloud.js (never edit cloud.js by hand)
-        run: npm run build && git diff --exit-code cloud.js
-      - name: No inline scripts or event handlers (blocked by the CSP)
-        run: |
-          ! grep -nE '<script>|<script [^>]*>[^<]|\son[a-z]+="' index.html privacy.html terms.html processing-agreement.html contact.html licenses.html
-      - name: Firestore rules tests
-        run: npm test
-      - name: End-to-end test (Chromium, then Safari engine on an iPhone)
-        run: npm run e2e
-      - name: HTML-injection fuzz, damaged data, offline, work logs (Chromium)
-        run: npm run test:xss && npm run test:chaos && npm run test:stress && npm run test:sw && npm run test:worklog && npm run test:plus
-      - name: HTML-injection fuzz, damaged data, offline, work logs (Safari engine)
-        run: npm run test:xss && npm run test:chaos && npm run test:stress && npm run test:sw && npm run test:worklog && npm run test:plus
+          if [ "$E2E_BROWSER" = webkit ]; then npx playwright install --with-deps webkit
+          else npx playwright install --only-shell chromium; fi
         env:
-          E2E_BROWSER: webkit
+          E2E_BROWSER: ${{ matrix.browser }}
+      - name: Test
+        run: ${{ matrix.run }}
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+  after-merge:
+    name: ${{ matrix.name }}
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Damaged data (Safari engine)
+            browser: webkit
+            run: |
+              npm run test:chaos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.emulators
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        run: npm ci
+      - name: Install the browser
+        run: |
+          if [ "$E2E_BROWSER" = webkit ]; then npx playwright install --with-deps webkit
+          else npx playwright install --only-shell chromium; fi
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+      - name: Test
+        run: ${{ matrix.run }}
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+  test:
+    needs: [check, after-merge]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every group passed
+        run: |
+          echo "side by side: $CHECK, after a merge: $AFTER"
+          [ "$CHECK" = success ] && { [ "$AFTER" = success ] || { [ "$AFTER" = skipped ] && [ "$EVENT" = pull_request ]; }; }
+        env:
+          CHECK: ${{ needs.check.result }}
+          AFTER: ${{ needs.after-merge.result }}
+          EVENT: ${{ github.event_name }}
