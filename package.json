@@ -13,7 +13,8 @@
     "test:chaos": "node tests/chaos.js",
     "test:stress": "node tests/stress.js",
     "test:plus": "node tests/plus.js",
-    "test:worklog": "node tests/worklog.js"
+    "test:worklog": "node tests/worklog.js",
+    "check:legal": "node scripts/check-legal.mjs"
   },
   "dependencies": {
     "firebase": "13.5.0"
