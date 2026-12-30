@@ -35,7 +35,10 @@ html.kbTight .pkWrap .pkHead{display:none}html.kbTight .pkSearch{margin-top:8px}
   if(isOpen){const s=root.style,H=root.clientHeight;s.setProperty("--kbT",px(vv.offsetTop));s.setProperty("--kbV",px(vv.height));s.setProperty("--kbH",px(Math.max(0,H-vv.height)));s.setProperty("--kbB",px(Math.max(0,H-vv.offsetTop-vv.height)))}
   return isOpen&&!was}
  // the part of the screen a field can be seen in: above the keyboard, and below a header that stays in place
- function room(e){let top=vv.offsetTop;let bottom=vv.offsetTop+vv.height;const h=document.querySelector("header"),nav=document.querySelector("body>nav");
+ // Where that part starts, measured like getBoundingClientRect does. Usually that is offsetTop, but iPhones and iPads move the page and
+ // those measurements along with the keyboard, and then it is 0. (Things with a fixed place still need offsetTop: see --kbT.)
+ const eye=()=>typeof vv.pageTop==="number"?vv.pageTop+root.getBoundingClientRect().top:vv.offsetTop;
+ function room(e){let top=eye();let bottom=top+vv.height;const h=document.querySelector("header"),nav=document.querySelector("body>nav");
   if(!isOpen&&nav&&!e.closest("dialog,#loginGate")&&getComputedStyle(nav).position==="fixed"){const t=nav.getBoundingClientRect().top;if(t>bottom/2)bottom=Math.min(bottom,t)} // keyboard closed: the bar at the bottom is back
   if(h&&!e.closest("dialog,#loginGate")&&/sticky|fixed/.test(getComputedStyle(h).position))top=Math.max(top,Math.min(h.getBoundingClientRect().bottom,bottom-60));return {top:top+8,bottom:bottom-12}}
  function reveal(first){const e=field();if(!e||!isOpen&&!(first&&touch()))return;
@@ -48,15 +51,16 @@ html.kbTight .pkWrap .pkHead{display:none}html.kbTight .pkSearch{margin-top:8px}
  const soon=f=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(f)};
  // Phones don't always say when the keyboard has opened, and many scroll the page themselves a moment later. So while
  // someone types, look a few times a second; for the first moment put the field back in its place, unless a finger moved it.
+ const LONG=4000; // a slow iPad was seen moving the page 2 seconds after the keyboard came up
  let timer=0,settle=0,spun=0,size=0; // spun: turning the device often closes the keyboard, but the field you were in stays in view
  function look(){const opened=measure(),h=Math.round(vv.height),grew=h!==size;size=h;
-  if(opened||turned)settle=Date.now()+1500;
+  if(opened||turned)settle=Date.now()+LONG;
   if(turned){turned=0;spun=settle}
   if(Date.now()<(isOpen?settle:Math.min(settle,spun)))reveal(true);else if(grew)reveal(false);
   if(!isOpen&&!field()){clearInterval(timer);timer=0}}
  vv.addEventListener("resize",()=>soon(look));
  vv.addEventListener("scroll",()=>{if(isOpen)measure()}); // the phone moved the visible part: windows move along
- document.addEventListener("focusin",()=>{if(!field())return;settle=Date.now()+1500;if(!timer)timer=setInterval(look,200);if(isOpen)soon(look)});
+ document.addEventListener("focusin",()=>{if(!field())return;settle=Date.now()+LONG;if(!timer)timer=setInterval(look,200);if(isOpen)soon(look)});
  // a finger, or typing, is in charge from here: from now on only keep the field from hiding
  const hands=()=>{settle=0};for(const k of ["touchmove","wheel"])document.addEventListener(k,hands,{passive:true,capture:true});
  document.addEventListener("input",()=>{hands();if(isOpen)soon(()=>reveal(field()?.type==="search"))}); // new results can push the field away; a search box goes back above them

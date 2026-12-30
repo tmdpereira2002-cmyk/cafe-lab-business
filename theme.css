@@ -209,7 +209,7 @@ details.panel:not([open]){gap:0}
 .lbCt b{font-size:15px;line-height:1.25;overflow-wrap:anywhere}.lbCt small{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .lbCard .kmore{flex:none;font-size:13px}
 .lbSearch{display:flex;align-items:center;gap:8px;background:var(--sunk);border-radius:var(--r-m);padding:0 12px;margin-bottom:10px;color:var(--muted)}
-.lbSearch input{flex:1;min-width:0;border:0;background:none;box-shadow:none;padding:12px 0;font:inherit;color:var(--ink);outline:none}
+.lbSearch input{flex:1;min-width:0;border:0;background:none;box-shadow:none;padding:12px 0;font:inherit;font-size:16px;color:var(--ink);outline:none}
 .lbSearch:focus-within{box-shadow:0 0 0 2.5px var(--crema)}
 .lbLead{color:var(--muted);font-size:15px;line-height:1.5;margin:0 0 12px}
 .lbTitle{font-size:26px;margin:0 0 6px;overflow-wrap:anywhere}
