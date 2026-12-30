@@ -7,8 +7,11 @@ const SHELL=["./index.html","./update.js","./app.js","./art.js","./cafe-plus.js"
 self.addEventListener("install",e=>{e.waitUntil(fill())});
 // Get the whole version first, then save it. The ?v= makes the web server hand out this version, not a copy it kept of an older one.
 // One missing file fails the install, and the phone simply stays on the version it has.
+// a request that gets no answer is asked once more: Safari can leave one hanging, and the download would never end
+async function get(u){for(const ms of [10000,90000]){const a=new AbortController(),t=setTimeout(()=>a.abort(),ms);
+  try{return await fetch(new Request(u,{cache:"reload",signal:a.signal}))}catch(e){if(!a.signal.aborted||ms>10000)throw e}finally{clearTimeout(t)}}}
 async function fill(){
-  const got=await Promise.all(SHELL.map(async u=>{const r=await fetch(new Request(u+"?v="+VERSION,{cache:"reload"}));if(!r.ok)throw new Error(u+" "+r.status);return [u,u==="./index.html"?await stamp(r):r]}));
+  const got=await Promise.all(SHELL.map(async u=>{const r=await get(u+"?v="+VERSION);if(!r.ok)throw new Error(u+" "+r.status);return [u,u==="./index.html"?await stamp(r):r]}));
   const c=await caches.open(CACHE);await Promise.all(got.map(([u,r])=>c.put(u,r)))}
 // the page carries its version, so update.js knows that all its files belong together
 const stamp=async r=>new Response((await r.text()).replace("<html",`<html data-release="${VERSION}"`),{headers:{"content-type":"text/html; charset=utf-8"}});
