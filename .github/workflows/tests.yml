@@ -52,6 +52,7 @@ jobs:
               npm run test:sw
               npm run test:worklog
               npm run test:plus
+              npm run test:keyboard
           - name: Injection, offline, work logs (Safari engine)
             browser: webkit
             run: |
@@ -60,6 +61,7 @@ jobs:
               npm run test:sw
               npm run test:worklog
               npm run test:plus
+              npm run test:keyboard
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
