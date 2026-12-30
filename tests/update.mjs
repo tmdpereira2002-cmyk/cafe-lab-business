@@ -80,10 +80,10 @@ async () => { // a release that really is broken: the way out shows, no endless 
 async () => { // Safari sometimes doesn't show a finished download to the page that was opening: only a reloaded page sees it
   const t = await open(); await t.ctx.addInitScript(() => { if (sessionStorage.getItem("updSeen")) return; for (const k of ["installing", "waiting"]) Object.defineProperty(ServiceWorkerRegistration.prototype, k, { get: () => null }); });
   t.v.rel = "B"; await t.reopen(); await t.is("B", 40000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length); await t.end("finished download not shown"); },
-async () => { // Safari can start a download that never moves (seen in about 1 of 150 downloads after a failed one): it is started again
-  const t = await open(); t.v.hangs = true; t.v.rel = "B"; await t.reopen(); await t.p.waitForTimeout(3000); await t.is("A");
-  if (KIND === "webkit") { await t.is("B", 40000); assert.ok(t.log.some(x => / again/.test(x)), "never asked again"); await t.end("download stands still"); } // the other engines never hang by themselves, and don't let go of a made-up one
-  else { await t.ctx.close(); t.stop(); console.log("ok download stands still: the app stays complete"); } },
+async () => { // Safari can start a download that never moves (about 1 in 150, after one that failed): it is asked for at another address, which freed every real one.
+  // A made-up one can't be freed (the engine waits for it), so this checks that the app asks, and stays complete meanwhile
+  const t = await open(); await t.ctx.addInitScript(() => { const real = ServiceWorkerContainer.prototype.register; window.__reg = []; ServiceWorkerContainer.prototype.register = function (u, ...a) { window.__reg.push(u); return real.call(this, u, ...a); }; });
+  t.v.hangs = true; t.v.rel = "B"; await t.reopen(); await t.p.waitForFunction(() => window.__reg.includes("./sw.js?again=1"), null, { timeout: 25000 }).catch(e => why(t.p, [t.seen, t.log], e)); await t.is("A"); await t.ctx.close(); t.stop(); console.log("ok download stands still"); },
 async () => { // a slow download is not one that stands still: it is left alone
   const t = await open(); t.v.slow = 12000; t.v.rel = "B"; await t.reopen(); await t.is("B", 45000); assert.ok(!t.log.some(x => / again/.test(x)), "asked again: " + t.log); await t.end("slow download is left alone"); },
 ];
