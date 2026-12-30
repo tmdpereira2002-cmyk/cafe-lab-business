@@ -34,17 +34,20 @@
  const alive=w=>new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=()=>ok(true);setTimeout(()=>ok(false),3000);w.postMessage("alive",[c.port2])});
  async function hangs(w){await wait(10000);if(again||w.state!=="installing"||await alive(w)||w.state!=="installing")return;restart()}
  // The same, when Safari doesn't even show this page that a download has started: the website has another version, but nothing comes.
+ // (sw.js makes the place for its files first, so a download that is only slow can be told apart.)
  async function lost(){const mine=root.dataset.release,quiet=()=>!next&&!wants&&!again&&reg&&!reg.installing&&!reg.waiting;if(!mine||!quiet())return;
-  try{const v=/VERSION\s*=\s*"([^"]+)"/.exec(await(await fetch("./sw.js",{cache:"no-store"})).text());if(v&&v[1]!==mine&&quiet())restart()}catch(e){/* offline */}}
+  try{const v=/VERSION\s*=\s*"([^"]+)"/.exec(await(await fetch("./sw.js",{cache:"no-store"})).text());if(v&&v[1]!==mine&&!await newer()&&quiet())restart()}catch(e){/* offline */}}
  setTimeout(lost,14000);
- async function watch(w){hangs(w);if(await done(w)==="redundant"){if(!next&&++fails<=6){await wait(fails<3?2000:20000*fails);check(true)}return} // the download broke off: again later
+ const known=new WeakSet();
+ async function watch(w){if(known.has(w))return;known.add(w);hangs(w);if(await done(w)==="redundant"){if(!next&&++fails<=6){await wait(fails<3?2000:20000*fails);check(true)}return} // the download broke off: again later
   fails=0;if(reg.active&&reg.waiting)next=true;decide()}
  async function check(force){if(!reg||!force&&Date.now()-lastCheck<60000)return;lastCheck=Date.now();try{await reg.update();await wait(1500);await unseen()}catch(e){/* offline */}}
  // Safari sometimes has the new version saved but never shows it to a page that was just opening. Its saved files give it away.
  // A reloaded page does see it. Once per version, so this can never go round in circles.
+ async function newer(){const mine=root.dataset.release,ks=await caches.keys(),own=ks.find(k=>k.endsWith("-"+mine));return own&&ks.find(k=>k!==own&&k.startsWith(own.slice(0,-mine.length)+"azul"))}
  async function unseen(){const mine=root.dataset.release;if(!mine||next||reg.installing||reg.waiting)return;
-  const ks=await caches.keys(),own=ks.find(k=>k.endsWith("-"+mine)),other=own&&ks.find(k=>k!==own&&k.startsWith(own.slice(0,-mine.length)+"azul"));
-  if(other&&store.get(SEEN)!==other&&store.set(SEEN,other)){next=true;decide()}}
+  const other=await newer();
+  if(other&&await(await caches.open(other)).match("./index.html")&&store.get(SEEN)!==other&&store.set(SEEN,other)){next=true;decide()}}
  SW.addEventListener("controllerchange",()=>{if(wants)reload();else if(had){next=true;decide()}had=true}); // had, not wants: another window switched, so this page is the old one
  function switchNow(){if(wants)return;wants=true;cover();const k=hook("keep");if(k!=null)store.set(KEEP,JSON.stringify(k));
   if(reg&&reg.waiting){reg.waiting.postMessage("skipWaiting");setTimeout(reload,5000)}else reload()}
@@ -89,7 +92,7 @@
    b.addEventListener("click",()=>{if(typed&&!sure){sure=true;t.textContent=say("Anything you typed but didn't save will be lost.","O que escreveste e não guardaste perde-se.","Wat je hebt getypt en niet bewaard, gaat verloren.");b.textContent=say("Update anyway","Atualizar mesmo assim","Toch bijwerken");return}switchNow()});
    bar.append(t,b);document.body.append(bar)}
   bar.hidden=false;bar.style.display="flex"}
- function decide(){if(reg&&reg.active&&reg.waiting)next=true; // looked at every second: Safari can list it a moment after it says "installed"
+ function decide(){if(reg&&reg.installing)watch(reg.installing);if(reg&&reg.active&&reg.waiting)next=true; // looked at every second: Safari can list it a moment after it says "installed"
   if(!next||wants||document.readyState!=="complete")return;
   if(!ready())return switchNow();           // this version doesn't start: the new one may
   if(Date.now()-down<8000)return;const busy=occupied();

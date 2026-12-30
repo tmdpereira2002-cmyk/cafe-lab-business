@@ -4,15 +4,19 @@
 // and add every new file the app needs offline to SHELL.
 const VERSION="azul66";const CACHE="clbiz-"+VERSION;
 const SHELL=["./index.html","./update.js","./app.js","./art.js","./cafe-plus.js","./app-extras.js","./keyboard.js","./theme.css","./biz.css","./icons.js","./library.js","./milk.js","./ui-kit.js","./config.js","./cloud.js","./manifest.webmanifest","./icon-v2-192.png","./icon-v2-512.png","./icon-v2-maskable-512.png","./apple-touch-icon.png","./favicon-48.png","./fonts.css","./fonts/bricolage-grotesque-latin-ext-wdth-normal.woff2","./fonts/bricolage-grotesque-latin-wdth-normal.woff2","./fonts/bricolage-grotesque-vietnamese-wdth-normal.woff2","./fonts/geist-mono-latin-ext-wght-normal.woff2","./fonts/geist-mono-latin-wght-normal.woff2","./fonts/instrument-sans-latin-ext-wght-normal.woff2","./fonts/instrument-sans-latin-wght-normal.woff2","./privacy.html","./terms.html","./processing-agreement.html","./contact.html","./licenses.html","./lib/decaf.js","./lib/history.js","./lib/learn.js","./lib/methods.js","./lib/preground.js","./lib/trad.js","./lib/words.js"];
-self.addEventListener("install",e=>{e.waitUntil(fill())});
+self.addEventListener("install",e=>{e.waitUntil(install())});
 // Get the whole version first, then save it. The ?v= makes the web server hand out this version, not a copy it kept of an older one.
 // One missing file fails the install, and the phone simply stays on the version it has.
 // a request that gets no answer is asked once more: Safari can leave one hanging, and the download would never end
 async function get(u){for(const ms of [10000,90000]){const a=new AbortController(),t=setTimeout(()=>a.abort(),ms);
   try{return await fetch(new Request(u,{cache:"reload",signal:a.signal}))}catch(e){if(!a.signal.aborted||ms>10000)throw e}finally{clearTimeout(t)}}}
+async function install(){
+  const had=await (await caches.open(CACHE)).match("./index.html"); // the same version once more: keep what is there
+  try{await fill()}catch(x){if(!had)await caches.delete(CACHE);throw x}}
 async function fill(){
+  const c=await caches.open(CACHE); // first, so update.js can see that the download has begun
   const got=await Promise.all(SHELL.map(async u=>{const r=await get(u+"?v="+VERSION);if(!r.ok)throw new Error(u+" "+r.status);return [u,u==="./index.html"?await stamp(r):r]}));
-  const c=await caches.open(CACHE);await Promise.all(got.map(([u,r])=>c.put(u,r)))}
+  await Promise.all(got.slice(1).map(([u,r])=>c.put(u,r)));await c.put(...got[0])} // the page itself last: when it is there, everything is
 // The page carries its version, so update.js knows that all its files belong together. Scripts and styles get it in their address too:
 // Safari can otherwise take an older one with the same name from its own memory, without asking here.
 const stamp=async r=>new Response((await r.text()).replace("<html",`<html data-release="${VERSION}"`).replace(/(<script\b[^>]*? src="|<link rel="stylesheet" href=")([\w.\/-]+\.(?:js|css))"/g,`$1$2?v=${VERSION}"`),{headers:{"content-type":"text/html; charset=utf-8"}});
