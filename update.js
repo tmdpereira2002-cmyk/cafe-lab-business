@@ -65,7 +65,8 @@
    b.addEventListener("click",()=>{if(typed&&!sure){sure=true;t.textContent=say("Anything you typed but didn't save will be lost.","O que escreveste e não guardaste perde-se.","Wat je hebt getypt en niet bewaard, gaat verloren.");b.textContent=say("Update anyway","Atualizar mesmo assim","Toch bijwerken");return}switchNow()});
    bar.append(t,b);document.body.append(bar)}
   bar.hidden=false;bar.style.display="flex"}
- function decide(){if(!next||wants||document.readyState!=="complete")return;
+ function decide(){if(reg&&reg.active&&reg.waiting)next=true; // looked at every second: Safari can list it a moment after it says "installed"
+  if(!next||wants||document.readyState!=="complete")return;
   if(!ready())return switchNow();           // this version doesn't start: the new one may
   if(Date.now()-down<8000)return;const busy=occupied();
   if(!busy&&!typed&&!tapped&&(document.hidden||Date.now()-since<FRESH))return switchNow();
