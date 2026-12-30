@@ -51,15 +51,16 @@ html.kbTight .pkWrap .pkHead{display:none}html.kbTight .pkSearch{margin-top:8px}
  const soon=f=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(f)};
  // Phones don't always say when the keyboard has opened, and many scroll the page themselves a moment later. So while
  // someone types, look a few times a second; for the first moment put the field back in its place, unless a finger moved it.
+ const LONG=4000; // a slow iPad was seen moving the page 2 seconds after the keyboard came up
  let timer=0,settle=0,spun=0,size=0; // spun: turning the device often closes the keyboard, but the field you were in stays in view
  function look(){const opened=measure(),h=Math.round(vv.height),grew=h!==size;size=h;
-  if(opened||turned)settle=Date.now()+1500;
+  if(opened||turned)settle=Date.now()+LONG;
   if(turned){turned=0;spun=settle}
   if(Date.now()<(isOpen?settle:Math.min(settle,spun)))reveal(true);else if(grew)reveal(false);
   if(!isOpen&&!field()){clearInterval(timer);timer=0}}
  vv.addEventListener("resize",()=>soon(look));
  vv.addEventListener("scroll",()=>{if(isOpen)measure()}); // the phone moved the visible part: windows move along
- document.addEventListener("focusin",()=>{if(!field())return;settle=Date.now()+1500;if(!timer)timer=setInterval(look,200);if(isOpen)soon(look)});
+ document.addEventListener("focusin",()=>{if(!field())return;settle=Date.now()+LONG;if(!timer)timer=setInterval(look,200);if(isOpen)soon(look)});
  // a finger, or typing, is in charge from here: from now on only keep the field from hiding
  const hands=()=>{settle=0};for(const k of ["touchmove","wheel"])document.addEventListener(k,hands,{passive:true,capture:true});
  document.addEventListener("input",()=>{hands();if(isOpen)soon(()=>reveal(field()?.type==="search"))}); // new results can push the field away; a search box goes back above them
