@@ -76,7 +76,8 @@
   if(Date.now()-down<8000)return;const busy=occupied();
   if(!busy&&!typed&&!tapped&&(document.hidden||Date.now()-since<FRESH))return switchNow();
   offer(!busy);if(bar&&bar.hidden)bar.style.display="none"}
- setInterval(decide,1000);setInterval(()=>{if(!document.hidden)check()},3600000);
+ setInterval(decide,1000);setInterval(()=>{if(!document.hidden&&!next)check()},300000);
+ setTimeout(()=>{if(!next&&reg&&!reg.installing)check(true)},20000); // Safari can drop a finished download: ask once more
  addEventListener("online",()=>check());
  document.addEventListener("visibilitychange",()=>{if(document.hidden){hiddenAt=Date.now();decide();return}
   since=Date.now();if(hiddenAt&&since-hiddenAt>AWAY)tapped=false;check();decide()}); // back after half an hour: only what was typed still counts
