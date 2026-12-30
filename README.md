@@ -27,6 +27,7 @@ npm test             # Firestore rules tests (Firestore emulator)
 npm run e2e          # end-to-end, Chromium and WebKit (Auth and Firestore emulators)
 npm run test:xss     # HTML-injection fuzz of every screen
 npm run test:chaos   # damaged stored and synced data must not stop the app
+npm run test:plus    # hygiene record, allergens, coffees, timer, weekly card, example café
 npm run test:sw      # service worker: offline, updates, slow network
 ```
 
@@ -53,4 +54,4 @@ Deploy after the rules tests pass, and before (or together with) the app release
 
 ## Shared with Café Lab
 
-`theme.css`, `icons.js`, `library.js`, `lib/`, `milk.js`, `fonts.css` and `fonts/` are straight copies from the Café Lab repo: change them there and copy them over. Everything that is only for this app's look lives in `biz.css`.
+`theme.css`, `icons.js`, `library.js`, `lib/`, `milk.js`, `fonts.css` and `fonts/` are straight copies from the Café Lab repo: change them there and copy them over. `art.js` is the part of the Café Lab `art.js` that draws drinks, plus colours for matcha, chai, tea, syrup and filter. Everything that is only for this app's look lives in `biz.css`.

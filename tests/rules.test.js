@@ -170,6 +170,13 @@ describe('Business: a staff login', () => {
     await assertFails(updateDoc(cafe(), { members: arrayRemove(ANA, BO), ['staff.' + ANA]: deleteField() }));
     await assertSucceeds(updateDoc(cafe(), { members: arrayRemove(ANA), ['staff.' + ANA]: deleteField() }));
   });
+  test('after leaving, a login can still delete its own work log but not write it again', async () => {
+    const db = as(ANA), mine = doc(db, 'bizCafes', OWNER, 'work', ANA);
+    await assertSucceeds(updateDoc(doc(db, 'bizCafes', OWNER), { members: arrayRemove(ANA), ['staff.' + ANA]: deleteField() }));
+    await assertFails(setDoc(mine, work()));
+    await assertSucceeds(deleteDoc(mine));
+    await assertFails(setDoc(mine, work()));
+  });
   test('writes only its own work log, with the right shape and size', async () => {
     await assertSucceeds(setDoc(doc(db(), 'bizCafes', OWNER, 'work', ANA), work()));
     await assertFails(setDoc(doc(db(), 'bizCafes', OWNER, 'work', BO), work()));

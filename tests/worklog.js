@@ -102,6 +102,15 @@ function stub() {
     ok(r3.stay === 1 && r3.active === 'ownerUid', 'a refused save keeps the manager signed in and the phone intact');
     ok(r3.state === 'error', 'the save shows as failed (' + r3.state + ')');
 
+    // a choice list that the browser closes itself (the phone's back button) must not leave the page unable to scroll
+    const free = await page.evaluate(async () => {
+      const s = document.createElement('select'); s.innerHTML = '<option>a</option><option>b</option>'; document.querySelector('main').prepend(s);
+      Picker.attach(s); s.nextElementSibling.click(); const list = document.querySelector('.pkWrap'), locked = document.documentElement.style.overflow;
+      list.close(); await new Promise(r => setTimeout(r, 200)); const out = [locked, document.documentElement.style.overflow, document.querySelectorAll('.pkWrap').length];
+      s.nextElementSibling.remove(); s.remove(); return out;
+    });
+    ok(free.join() === 'hidden,,0', 'the page scrolls again after a choice list closes ' + JSON.stringify(free));
+
     // ... but when the server says the login was removed, the phone is cleared as before
     const nav = page.waitForEvent('load', { timeout: 15000 }).then(() => true, () => false);
     await page.evaluate(() => { window.__access = { ok: false, reason: 'removed' }; S.cafe = 'Again ' + Date.now(); save(); });
