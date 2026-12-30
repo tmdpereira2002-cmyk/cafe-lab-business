@@ -35,7 +35,10 @@ html.kbTight .pkWrap .pkHead{display:none}html.kbTight .pkSearch{margin-top:8px}
   if(isOpen){const s=root.style,H=root.clientHeight;s.setProperty("--kbT",px(vv.offsetTop));s.setProperty("--kbV",px(vv.height));s.setProperty("--kbH",px(Math.max(0,H-vv.height)));s.setProperty("--kbB",px(Math.max(0,H-vv.offsetTop-vv.height)))}
   return isOpen&&!was}
  // the part of the screen a field can be seen in: above the keyboard, and below a header that stays in place
- function room(e){let top=vv.offsetTop;let bottom=vv.offsetTop+vv.height;const h=document.querySelector("header"),nav=document.querySelector("body>nav");
+ // Where that part starts, measured like getBoundingClientRect does. Usually that is offsetTop, but iPhones and iPads move the page and
+ // those measurements along with the keyboard, and then it is 0. (Things with a fixed place still need offsetTop: see --kbT.)
+ const eye=()=>typeof vv.pageTop==="number"?vv.pageTop+root.getBoundingClientRect().top:vv.offsetTop;
+ function room(e){let top=eye();let bottom=top+vv.height;const h=document.querySelector("header"),nav=document.querySelector("body>nav");
   if(!isOpen&&nav&&!e.closest("dialog,#loginGate")&&getComputedStyle(nav).position==="fixed"){const t=nav.getBoundingClientRect().top;if(t>bottom/2)bottom=Math.min(bottom,t)} // keyboard closed: the bar at the bottom is back
   if(h&&!e.closest("dialog,#loginGate")&&/sticky|fixed/.test(getComputedStyle(h).position))top=Math.max(top,Math.min(h.getBoundingClientRect().bottom,bottom-60));return {top:top+8,bottom:bottom-12}}
  function reveal(first){const e=field();if(!e||!isOpen&&!(first&&touch()))return;
