@@ -35,6 +35,7 @@ const DEVICES = [['iPhone', 390, 664, 336], ['small Android phone', 360, 640, 29
     let n = 0;
     const each = async where => {
       const count = await p.evaluate(() => { const top = [...document.querySelectorAll('dialog[open]')].pop() || document.querySelector('#loginGate') || document.body; let n = 0; document.querySelectorAll('[data-kbt]').forEach(e => e.removeAttribute('data-kbt')); top.querySelectorAll('input,textarea').forEach(e => { if (!/^(button|checkbox|radio|range|file|color|date|hidden)$/.test(e.type) && !e.readOnly && !e.disabled && e.checkVisibility()) e.dataset.kbt = n++; }); return n; });
+      for (const f of await p.evaluate(() => [...document.querySelectorAll('[data-kbt]')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id || e.outerHTML.slice(0, 90)))) hidden.push([where, 'iPhones zoom in on letters under 16px', f]);
       // the first, the last and a spread in between: long lists repeat the same row
       const step = Math.max(1, Math.floor(count / 8));
       for (let i = 0; i < count; i = i < count - 1 ? Math.min(count - 1, i + step) : count) { const sel = `[data-kbt="${i}"]`; if (!(await p.locator(sel).count())) continue;
