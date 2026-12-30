@@ -18,10 +18,11 @@ async function open(first = {}) {
     const name = new URL(q.url, "http://x").pathname.replace(/^\/$/, "/index.html").slice(1), f = join(root, name), send = v.rel, was = v.old, bad = v.broken;
     if (!existsSync(f) || v.missing === name || (was && name === "update.js")) { s.writeHead(404); return s.end(); }
     if (q.url.includes("?v=")) { v.n = (v.n || 0) + 1; s.on("close", () => { if (s.writableFinished) v.n--; }); }
-    if (name === "sw.js") log.push(((Date.now() - t0) / 1000).toFixed(1) + " asked, got " + send + (v.n ? ", files unfinished " + v.n : ""));
+    if (name === "sw.js") log.push(((Date.now() - t0) / 1000).toFixed(1) + (q.url.includes("again=1") ? " again" : "") + " asked, got " + send + (v.n ? ", files unfinished " + v.n : ""));
     let b = readFileSync(f), js = extname(f) === ".js";
     if (name === "sw.js") b = was ? String(readFileSync(join(root, "tests/old", APP.old))).replace('"./start.js",', "") : String(b).replace(/const VERSION\s*=\s*"([^"]+)"/, `const VERSION="$1-${send}"`).replace("e.waitUntil(fill())", `e.waitUntil(fill().then(()=>fetch("./__sw?${send}+installed"),x=>fetch("./__sw?${send}+"+encodeURIComponent(x)).then(()=>{throw x})))`);
-    else if (js) b = `(window.__rel=window.__rel||{})["${name}"]="${send}";\n` + (bad && name === "app.js" ? "throw new Error('broken')" : b) + (was && name === "config.js" ? '\nnavigator.serviceWorker.register("./sw.js");' : ""); // older versions registered it elsewhere
+    if (name === "sw.js" && v.hangs && !q.url.includes("again=1") && send !== "A") b = 'self.addEventListener("install",e=>e.waitUntil(new Promise(()=>{})));//' + v.rel;
+    else if (js && name !== "sw.js") b = `(window.__rel=window.__rel||{})["${name}"]="${send}";\n` + (bad && name === "app.js" ? "throw new Error('broken')" : b) + (was && name === "config.js" ? '\nnavigator.serviceWorker.register("./sw.js");' : ""); // older versions registered it elsewhere
     if (name === "index.html") { b = String(b).replace("<title>", `<meta name="rel" content="${send}"><title>`); if (was) b = b.replace(/<script src="update\.js"[^>]*><\/script>/, ""); }
     if (v.slow && name === "app.js") await new Promise(r => setTimeout(r, v.slow));
     s.writeHead(200, { "content-type": TYPE[extname(f)] || "application/octet-stream", "cache-control": "max-age=600" }); s.end(b);
@@ -79,6 +80,12 @@ async () => { // a release that really is broken: the way out shows, no endless 
 async () => { // Safari sometimes doesn't show a finished download to the page that was opening: only a reloaded page sees it
   const t = await open(); await t.ctx.addInitScript(() => { if (sessionStorage.getItem("updSeen")) return; for (const k of ["installing", "waiting"]) Object.defineProperty(ServiceWorkerRegistration.prototype, k, { get: () => null }); });
   t.v.rel = "B"; await t.reopen(); await t.is("B", 40000); assert.ok(t.seen.length < 7, "loop: " + t.seen.length); await t.end("finished download not shown"); },
+async () => { // Safari can start a download that never moves (seen in about 1 of 150 downloads after a failed one): it is started again
+  const t = await open(); t.v.hangs = true; t.v.rel = "B"; await t.reopen(); await t.p.waitForTimeout(3000); await t.is("A");
+  if (KIND === "webkit") { await t.is("B", 40000); assert.ok(t.log.some(x => / again/.test(x)), "never asked again"); await t.end("download stands still"); } // the other engines never hang by themselves, and don't let go of a made-up one
+  else { await t.ctx.close(); t.stop(); console.log("ok download stands still: the app stays complete"); } },
+async () => { // a slow download is not one that stands still: it is left alone
+  const t = await open(); t.v.slow = 12000; t.v.rel = "B"; await t.reopen(); await t.is("B", 45000); assert.ok(!t.log.some(x => / again/.test(x)), "asked again: " + t.log); await t.end("slow download is left alone"); },
 ];
 const only = process.argv[2]; // side by side; a number runs one of them
 const todo = all.map((f, i) => [f, i]).filter(([, i]) => only === undefined || +only === i); let bad = 0;
