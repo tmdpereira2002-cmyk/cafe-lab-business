@@ -45,12 +45,13 @@
    reload()})();return}
 
  // ---------- is this a good moment?
- let typed=false,tapped=false,down=false,since=Date.now(),hiddenAt=0;
+ let typed=false,tapped=false,down=0,since=Date.now(),hiddenAt=0;
  const NAV="nav,#updBar";
  const act=e=>{const t=e.target;if(!e.isTrusted||!(t instanceof Element)||t.closest(NAV))return;tapped=true;if(e.type!=="click"||t.closest("form,label,select,input,textarea,[aria-pressed]"))typed=true};
  for(const n of ["input","change","click"])document.addEventListener(n,act,true);
- for(const n of ["touchstart","pointerdown"])addEventListener(n,()=>{down=true},{capture:true,passive:true});
- for(const n of ["touchend","touchcancel","pointerup","pointercancel"])addEventListener(n,()=>{down=false},{capture:true,passive:true});
+ // a finger on the screen: not now (some phones never say that it left, so it counts for 8 seconds at most)
+ for(const n of ["touchstart","pointerdown"])addEventListener(n,()=>{down=Date.now()},{capture:true,passive:true});
+ for(const n of ["touchend","touchcancel","pointerup","pointercancel"])addEventListener(n,()=>{down=0},{capture:true,passive:true});
  const ready=()=>!!window[me.ready],talking=()=>{try{return speechSynthesis.speaking}catch(e){return false}};
  const occupied=()=>!!hook("busy")||!!document.querySelector("dialog[open]")||talking();
  let bar=null;
@@ -65,7 +66,7 @@
   bar.hidden=false;bar.style.display="flex"}
  function decide(){if(!next||wants||document.readyState!=="complete")return;
   if(!ready())return switchNow();           // this version doesn't start: the new one may
-  if(down)return;const busy=occupied();
+  if(Date.now()-down<8000)return;const busy=occupied();
   if(!busy&&!typed&&!tapped&&(document.hidden||Date.now()-since<FRESH))return switchNow();
   offer(!busy);if(bar&&bar.hidden)bar.style.display="none"}
  setInterval(decide,1000);setInterval(()=>{if(!document.hidden)check()},3600000);

@@ -52,7 +52,7 @@ async () => { // opened: the new version comes by itself, on the same tab and at
   assert.equal(await bar(t.p).count(), 0); await t.end("opened: arrives by itself"); },
 async () => { // a running timer is left alone; when it stops the bar is there, and one tap updates
   const t = await open(); await closeWindows(t.p); await run(t.p, true); t.v.rel = "B"; await check(t.p); await t.p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting); await t.p.waitForTimeout(2500);
-  await t.is("A"); assert.equal(await bar(t.p).count(), 0); await t.p.locator("body").dispatchEvent("click"); await t.p.touchscreen.tap(200, 4); await run(t.p, false); await bar(t.p).waitFor(); await t.p.waitForTimeout(1200); await t.is("A");
+  await t.is("A"); assert.equal(await bar(t.p).count(), 0); await t.p.evaluate(() => { const b = document.createElement("button"); b.id = "tst"; b.textContent = "x"; Object.assign(b.style, { position: "fixed", top: "0", left: "0", zIndex: 99 }); document.body.append(b); }); await t.p.tap("#tst"); await run(t.p, false); await bar(t.p).waitFor(); await t.p.waitForTimeout(1200); await t.is("A");
   await t.p.tap("#updBar button"); await t.is("B"); await t.end("timer running"); },
 async () => { // something typed: never by itself, and the bar warns first. Closing the app switches too
   const t = await open(); await closeWindows(t.p); await t.p.evaluate(() => { const i = document.createElement("input"); i.id = "tst"; Object.assign(i.style, { position: "fixed", top: "0", left: "0", zIndex: 99 }); document.body.append(i); }); await t.p.locator("#tst").pressSequentially("hi"); t.v.rel = "B"; await check(t.p); await bar(t.p).waitFor(); await t.p.waitForTimeout(1500);
