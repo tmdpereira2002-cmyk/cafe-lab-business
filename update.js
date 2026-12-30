@@ -39,15 +39,18 @@
   if(r.installing)watch(r.installing);if(r.waiting&&r.active){next=true;decide()}if(whole)wait(2500).then(()=>{if(!r.installing&&!r.waiting)check(true)});return r});started.catch(()=>{});
 
  const soon=p=>Promise.race([p,wait(8000).then(()=>{throw new Error("slow")})]); // nobody waits behind the cover for ever
- // the new version, downloaded as a whole, or null when there is none. A download that breaks off gets two more tries.
- async function newest(r){for(let n=0;n<3;n++){for(let i=0;i<8&&!r.installing&&!r.waiting;i++)await wait(300);
-   if(!r.installing&&!r.waiting)await soon(r.update());const w=r.installing||r.waiting;if(!w)return null;if(await done(w)==="installed")return w}return null}
+ // The new version, downloaded as a whole, or null when there is none. A download that breaks off gets more tries.
+ // Safari can say "checked" a moment before it shows the new version, so look a little longer. sure: there is one, keep asking.
+ async function newest(r,sure){const seen=async()=>{for(let i=0;i<8&&!r.installing&&!r.waiting;i++)await wait(300);return r.installing||r.waiting};
+  for(let n=0,bad=0;n<8&&bad<3;n++){let w=await seen();if(!w){try{await soon(r.update())}catch(e){if(!sure)throw e}w=await seen()}
+   if(w){if(await done(w)==="installed")return w;bad++}else if(!sure)return null}
+  return null}
 
  // ---------- a page from a service worker that still mixed files (before azul-55 and azul62): wait for the whole version, then open it
  if(whole)store.del(TRY);
  else if(had&&navigator.onLine!==false&&!store.get(TRY)&&store.set(TRY,"1")){
   window.stop();cover();wants=true;
-  (async()=>{try{const r=await soon(started),w=await Promise.race([newest(r),wait(45000)]);if(w){w.postMessage("skipWaiting");await wait(5000)}}catch(e){/* no connection: open what there is */}
+  (async()=>{try{const r=await soon(started),w=await Promise.race([newest(r,true),wait(45000)]);if(w){w.postMessage("skipWaiting");await wait(5000)}}catch(e){/* no connection: open what there is */}
    reload()})();return}
 
  // ---------- is this a good moment?
