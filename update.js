@@ -15,12 +15,12 @@
  const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v);return sessionStorage.getItem(k)===v}catch(e){return false}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
  const TRY="updTry",KEEP="updKeep",SEEN="updSeen",FRESH=30000,AWAY=30*60000;
  const lang=()=>{let l="";if(document.readyState==="complete")l=root.lang;else try{l=JSON.parse(localStorage.getItem(me.store==="cafeWork"?"cafeWork:"+(localStorage.getItem("clbActive")||"guest"):me.store)||"{}").lang}catch(e){}
-  l=String(l||navigator.language||"en").slice(0,2).toLowerCase();return l==="pt"||l==="nl"?l:"en"};
- const say=(en,pt,nl)=>({pt,nl})[lang()]||en;
+  l=String(l||navigator.language||"en").slice(0,2).toLowerCase();return l==="pt"||l==="nl"||l==="it"?l:"en"};
+ const say=(en,pt,nl,it)=>({pt,nl,it})[lang()]||en;
  const hook=(k,...a)=>{try{return window.updateHooks&&window.updateHooks[k]&&window.updateHooks[k](...a)}catch(e){return undefined}};
 
  function cover(){if(document.getElementById("updCover"))return;const dark=root.dataset.theme==="dark"||root.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches,d=document.createElement("div");
-  d.id="updCover";d.setAttribute("role","status");d.textContent=say("Updating "+me.app+"…","A atualizar o "+me.app+"…",me.app+" bijwerken…");
+  d.id="updCover";d.setAttribute("role","status");d.textContent=say("Updating "+me.app+"…","A atualizar o "+me.app+"…",me.app+" bijwerken…","Aggiornamento di "+me.app+"…");
   Object.assign(d.style,{position:"fixed",inset:"0",zIndex:"10000",display:"grid",placeItems:"center",padding:"24px",textAlign:"center",background:dark?"#14110f":"#f2f0ea",color:dark?"#f3efe8":"#1b1a17",font:"600 18px system-ui,sans-serif"});root.append(d)}
 
  // ---------- the new version
@@ -92,8 +92,8 @@
    Object.assign(bar.style,{position:"fixed",left:"12px",right:"12px",margin:"0 auto",width:"fit-content",maxWidth:"520px",transform:"none",bottom:"calc(104px + env(safe-area-inset-bottom,0px))",zIndex:"40",alignItems:"center",gap:"12px",background:"var(--ink)",color:"var(--bg)",padding:"8px 8px 8px 16px",borderRadius:"16px",font:"600 15px/1.35 var(--body,system-ui)",boxShadow:"0 8px 24px rgba(20,12,6,.3)"});
    const t=document.createElement("span"),b=document.createElement("button");b.type="button";let sure=false;
    Object.assign(b.style,{flex:"none",minHeight:"44px",padding:"0 16px",border:"0",borderRadius:"12px",background:"var(--bg)",color:"var(--ink)",font:"inherit",cursor:"pointer"});
-   t.textContent=say("A new version is ready.","Há uma nova versão pronta.","Er is een nieuwe versie klaar.");b.textContent=say("Update now","Atualizar","Nu bijwerken");
-   b.addEventListener("click",()=>{if(typed&&!sure){sure=true;t.textContent=say("Anything you typed but didn't save will be lost.","O que escreveste e não guardaste perde-se.","Wat je hebt getypt en niet bewaard, gaat verloren.");b.textContent=say("Update anyway","Atualizar mesmo assim","Toch bijwerken");return}switchNow()});
+   t.textContent=say("A new version is ready.","Há uma nova versão pronta.","Er is een nieuwe versie klaar.","È pronta una nuova versione.");b.textContent=say("Update now","Atualizar","Nu bijwerken","Aggiorna ora");
+   b.addEventListener("click",()=>{if(typed&&!sure){sure=true;t.textContent=say("Anything you typed but didn't save will be lost.","O que escreveste e não guardaste perde-se.","Wat je hebt getypt en niet bewaard, gaat verloren.","Quello che hai scritto e non salvato andrà perso.");b.textContent=say("Update anyway","Atualizar mesmo assim","Toch bijwerken","Aggiorna comunque");return}switchNow()});
    bar.append(t,b);document.body.append(bar)}
   bar.hidden=false;bar.style.display="flex"}
  function decide(){if(reg&&reg.installing)watch(reg.installing);if(reg&&reg.active&&reg.waiting)next=true; // looked at every second: Safari can list it a moment after it says "installed"
