@@ -49,7 +49,7 @@ const DEVICES = [['iPhone', 390, 664, 336], ['small Android phone', 360, 640, 29
     const menus = await p.evaluate(() => ['boss', 'trainee'].flatMap(r => MENUS[r].map(([s]) => [r, s])));
     for (const [role, s] of menus) { await p.evaluate(([role, s]) => { S.role = role; S.section = s; go(); document.querySelectorAll('#view details').forEach(d => { d.open = true; }); }, [role, s]); await each(role + ' ' + s); }
     await p.evaluate(() => { S.role = 'boss'; S.section = 'recipes'; go(); });
-    for (const w of ['editDrink(S.menu[0])', 'editPrices()', 'editOpts()']) { await p.evaluate(w => { ({ 'editDrink(S.menu[0])': () => editDrink(S.menu[0]), 'editPrices()': editPrices, 'editOpts()': editOpts })[w](); }, w); await each(w.replace(/\(.*/, '')); await p.evaluate(() => document.querySelector('#dlg').close()); }
+    for (const w of ['editDrink(S.menu[0])', 'editPrices()', 'editOpts()', 'setCode()']) { await p.evaluate(w => { ({ 'editDrink(S.menu[0])': () => editDrink(S.menu[0]), 'editPrices()': editPrices, 'editOpts()': editOpts, 'setCode()': setCode })[w](); }, w); await each(w.replace(/\(.*/, '')); await p.evaluate(() => document.querySelector('#dlg').close()); }
     ok(n > 20 && !hidden.length, `${name}: ${n} fields, all above the keyboard ${hidden.length ? JSON.stringify(hidden) : ''}`);
     ok(await p.evaluate(() => !document.documentElement.className.includes('kb') && getComputedStyle(document.querySelector('#bnav')).visibility === 'visible'), `${name}: all back when the keyboard closes`);
     await ctx.close();

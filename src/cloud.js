@@ -155,6 +155,8 @@ window.CLB = {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) || isStaffEmail(e) || isTeamEmail(e)) throw err('staff-no-reset');
     await start(); await sendPasswordResetEmail(auth, e);
   },
+  // the manager's own password, asked again when the code on this device is forgotten (lock.js)
+  async checkPassword(pw) { await start(); const u = me(); await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw)); return true; },
   async signOut() { await start(); cafeId = null; await signOut(auth); },
   // sign out and delete this browser's offline copy of the café (the page must reload afterwards)
   async wipeLocal() {

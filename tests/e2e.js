@@ -156,6 +156,12 @@ async function run(BROWSER, base) {
     const f1 = await forgot('boss@example.com'), f2 = await forgot('nobody@example.com');
     ok(f1 && f1 === f2, 'password reset answers the same for any e-mail: ' + f1);
 
+    /* 3b. a forgotten manager code: only the manager's own password takes it off (lock.js) */
+    {
+      const r = await A.p.evaluate(async () => { const t = async p => { try { return await CLB.checkPassword(p); } catch (e) { return e.code; } }; return [await t('not-the-password'), await t('manager-pass-1'), (await CLB.current()).kind]; });
+      ok(/invalid-credential|wrong-password/.test(r[0]) && r[1] === true && r[2] === 'owner', 'forgotten manager code: a wrong password is refused, the right one accepted, and the manager stays signed in ' + JSON.stringify(r));
+    }
+
     /* 4. the manager makes staff logins */
     await show(A.p, 'staff');
     const makeLogin = async (name, pass) => {
