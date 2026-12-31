@@ -475,7 +475,7 @@ function renderMenu(){
   REQ=reqFor(S.filter);
   document.documentElement.lang=S.lang;
   $("#langBtn").textContent=S.lang.toUpperCase();document.querySelectorAll("#langMenu [data-lang]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.lang===S.lang)));document.documentElement.lang=S.lang==="pt"?"pt-PT":S.lang;$("#langBtn").setAttribute("aria-label",T("Language","Taal"));$("#dlgX").setAttribute("aria-label",T("Close","Sluiten"));
-  paintTopBar();
+  paintTopBar();paintLockBtn();
   const list=MENUS[S.role].filter(x=>x[0]!=="filter"||S.filter&&S.filter.on);if(!list.some(x=>x[0]===S.section))S.section=list[0][0];
   const grp=groupOf(S.section),sub=list.filter(x=>grp[2].includes(x[0]));
   $("#menu").hidden=sub.length<2;
@@ -494,7 +494,7 @@ document.addEventListener("click",e=>{
   const lb=e.target.closest("[data-lang]");if(lb){S.lang=lb.dataset.lang;$("#langMenu").hidden=true;$("#langBtn").setAttribute("aria-expanded","false");go();return}
   if($("#langMenu")&&!e.target.closest("#langMenu"))$("#langMenu").hidden=true;
   const r=e.target.closest("[data-role]");
-  if(r){if(ACCOUNT.uid&&!IS_OWNER)return;S.role=r.dataset.role;S.section=null;go();return}
+  if(r){if(ACCOUNT.uid&&!IS_OWNER)return;if(r.dataset.role==="boss")askCode(()=>enterManager());else if(lockGet())lockNow();else{S.role="trainee";S.section=null;go()}return}
   if(e.composedPath().some(n=>n.classList&&n.classList.contains("lb")))return; // the library has its own data-sec / data-grp buttons (it redraws itself first, so look at the path, not the parents)
   const gb=e.target.closest("[data-grp]");if(gb){const g=GROUPS[S.role].find(x=>x[0]===gb.dataset.grp);if(g){const last=(S.lastSec||{})[S.role+":"+g[0]];S.section=g[2].includes(last)?last:g[2][0];go()}return}
   const s=e.target.closest("[data-sec]");if(s){S.section=s.dataset.sec;go()}
@@ -1442,6 +1442,7 @@ const myName=()=>{const s=(META.staff||{})[ACCOUNT.uid];return s&&typeof s.n==="
 try{delete S.pin;Object.keys(localStorage).forEach(k=>{if(k.startsWith("clbBossOK:"))localStorage.removeItem(k)})}catch(e){}
 if(ACCOUNT.uid&&!IS_OWNER){S.role="trainee";
  if(IS_STAFF){S.me=myName();if(Array.isArray(S.staff)&&!S.staff.includes(S.me))S.staff.push(S.me)}}
+lockStart();
 // Sign-in messages: the same wording whether or not an account exists, and never a raw Firebase code.
 function authMsg(e,ctx){const c=String((e&&e.code)||"");
  const wrong=()=>T3("Wrong username, e-mail or password.","Verkeerde gebruikersnaam, e-mailadres of wachtwoord.","Nome de utilizador, e-mail ou palavra-passe errados.");
@@ -1486,7 +1487,8 @@ async function finishLogin(acc){
   else if(own&&!localStorage.getItem(key)&&localStorage.getItem("cafeWork")&&!localStorage.getItem("cafeWorkClaimed")){localStorage.setItem(key,localStorage.getItem("cafeWork"));localStorage.setItem("cafeWorkClaimed",acc.uid)}
   else if(!remote||!remote.data){const st=mine&&Object.keys(mine).length?mine:{};st.role=own?"boss":"trainee";st.lang=st.lang||S.lang;localStorage.setItem(key,JSON.stringify(st))}
   localStorage.setItem("clbMeta:"+acc.uid,JSON.stringify({staff:a.staff||{},code:a.code||"",team:a.team||null}));
-  localStorage.setItem("clbActive",acc.uid);localStorage.setItem("clbUser",acc.name);localStorage.setItem("clbKind",kind)}catch(e){}
+  localStorage.setItem("clbActive",acc.uid);localStorage.setItem("clbUser",acc.name);localStorage.setItem("clbKind",kind);
+  if(own)sessionStorage.setItem("clbOpen",acc.uid+"|"+Date.now())}catch(e){} // just typed the password: no code needed
  location.reload()}
 /* about & legal: the pages that describe the service. They open in a new tab (on an iPhone: a Safari sheet) so nothing typed here is lost. */
 const LEGAL=[["privacy.html","Privacy notice","Privacyverklaring","Aviso de privacidade"],["terms.html","Terms","Algemene voorwaarden","Termos e condições"],["processing-agreement.html","Processing agreement","Verwerkersovereenkomst","Acordo de tratamento de dados"],["contact.html","Contact","Contact","Contacto"],["licenses.html","Licences","Licenties","Licenças"]];
@@ -1730,12 +1732,13 @@ function teamBanner(where){const t=META.team;if(!IS_OWNER||!t)return "";
  ${where==="today"?`<button type="button" class="btn" data-sec="staff">${T3("Make staff logins","Personeelslogins maken","Criar logins de pessoal")}</button>`:`<button type="button" class="ghost badT" id="rmTeam">${T3("Remove the shared team login","Gedeelde teamlogin verwijderen","Remover o login partilhado")}</button>`}</div>`}
 function accountPanel(){
  if(DEMO)return `<div class="panel" id="acctPanel"><h3 style="margin-top:0">${T3("Example café","Voorbeeldcafé","Café de exemplo")}</h3><p class="hint">${T3("In your own café you find your account and your team's logins here.","In je eigen café vind je hier je account en de logins van je team.","No teu café encontras aqui a tua conta e os logins da equipa.")}</p>${seeAsBarista()}${legalPanel()}</div>`;
+ if(S.role!=="boss"&&lockGet())return lockedPanel();
  const head=(who,hint)=>`<div class="row spread" style="flex-wrap:nowrap;align-items:flex-start"><span><b>${who}</b> <span id="syncDot" class="syncDot ${syncState}"></span><br><small class="hint">${hint}</small></span><button type="button" class="ghost" id="signOut">${loginT("Sign out","Uitloggen")}</button></div>`;
  if(IS_STAFF)return `<div class="panel" id="acctPanel">${head(`${esc(myName())} · ${T3("username","gebruikersnaam","utilizador")} ${esc(ACCOUNT.user)}`,T3("Your manager made this login for you. The shots, cleaning ticks and tests you log are shared with your café. Forgot your password? Ask your manager for a new login.","Je manager heeft deze login voor je gemaakt. De shots, schoonmaakvinkjes en toetsen die je logt, worden gedeeld met je café. Wachtwoord vergeten? Vraag je manager om een nieuwe login.","O teu gerente criou este login para ti. As extrações, limpezas e testes que registas são partilhados com o teu café. Esqueceste a palavra-passe? Pede ao teu gerente um login novo."))}${dataPanel()}${legalPanel()}</div>`;
  if(IS_TEAM)return `<div class="panel" id="acctPanel">${head(`${loginT("Team login","Teamlogin")}: ${esc(ACCOUNT.user)}`,T3("This shared team login is being retired. Ask your manager for your own login. Until then you can read everything, but what you tick or log here stays on this phone.","Deze gedeelde teamlogin verdwijnt. Vraag je manager om een eigen login. Tot die tijd kun je alles lezen, maar wat je hier afvinkt of logt, blijft op deze telefoon.","Este login partilhado vai acabar. Pede ao teu gerente o teu próprio login. Até lá podes ler tudo, mas o que marcas ou registas aqui fica só neste telemóvel."))}${dataPanel()}${legalPanel()}</div>`;
  const list=Object.entries(META.staff||{}).filter(([,s])=>s&&typeof s==="object").sort((a,b)=>String(a[1].n).localeCompare(String(b[1].n)));
  return `<div class="panel" id="acctPanel">${head(`${loginT("Manager","Manager")}: ${esc(ACCOUNT.user)}`,T3("Only you sign in with this e-mail. Each barista gets their own login, so nobody needs your e-mail or password.","Alleen jij logt in met dit e-mailadres. Elke barista krijgt een eigen login, dus niemand heeft jouw e-mail of wachtwoord nodig.","Só tu entras com este e-mail. Cada barista recebe o seu próprio login, por isso ninguém precisa do teu e-mail nem da tua palavra-passe."))}
- ${seeAsBarista()}${teamBanner("setup")}
+ ${seeAsBarista()}${lockPanel()}${teamBanner("setup")}
  <div class="teamBox"><h3 style="margin:12px 0 4px">${T3("Staff logins","Personeelslogins","Logins do pessoal")} <small class="hint">${list.length}/30</small></h3>
  ${list.length?`<div style="display:flex;flex-direction:column;gap:6px">${list.map(([u,s])=>`<div class="cafeRow"><span><b>${esc(s.n)}</b><br><small class="hint">${T3("username","gebruikersnaam","utilizador")} <b>${esc(s.u)}</b>${s.at?" · "+esc(fmtDay(s.at)):""}</small></span><button type="button" class="ghost" data-rmstaff="${esc(u)}">${T3("Remove","Verwijderen","Remover")}</button></div>`).join("")}</div>`:`<p class="hint" style="margin:0">${T3("No staff logins yet. Add your baristas under Team: they sign in on their own phone.","Nog geen personeelslogins. Voeg je barista's toe bij Team: ze loggen in op hun eigen telefoon.","Ainda não há logins de pessoal. Junta os teus baristas em Equipa: entram no seu próprio telemóvel.")}</p>`}
  <p class="hint">${T3("Removing a login cuts that person off on every phone straight away. Staff can't reset a password by e-mail: if someone forgets it, remove the login and make a new one.","Een login verwijderen sluit die persoon meteen op elke telefoon buiten. Personeel kan een wachtwoord niet via e-mail herstellen: vergeet iemand het, verwijder de login en maak een nieuwe.","Remover um login corta logo o acesso dessa pessoa em todos os telemóveis. O pessoal não pode repor a palavra-passe por e-mail: se alguém a esquecer, remove o login e cria um novo.")}</p>

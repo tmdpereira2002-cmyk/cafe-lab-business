@@ -2,7 +2,7 @@
 
 A static PWA (no framework, no build step except `cloud.js`). Files: `index.html` (markup, styles, CSP),
 `app.js` (the whole app), `app-extras.js` (dialog fallback, offline bar, erase-device, start-up rescue), `update.js` (updates),
-`cafe-plus.js` (loaded before `app.js`: hygiene record, allergens, extra coffees, shot timer, weekly card, example café),
+`lock.js` (loaded before `app.js`: the manager's code), `cafe-plus.js` (loaded before `app.js`: hygiene record, allergens, extra coffees, shot timer, weekly card, example café),
 `art.js` (drink pictures), `milk.js`, `ui-kit.js`, `config.js` (public Firebase config), `cloud.js` (built from `src/cloud.js`),
 `sw.js` (service worker), `firestore.rules`, `tests/`. Texts are in English, Dutch and Portuguese: keep all three.
 
@@ -18,6 +18,8 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
   `access()` confirms the login lost the café.
 - **Stored or synced data never bricks the app.** New fields get a type check in `fixCafe()`/`fixState()`
   (and `parseRemote()` for server data). `npm run test:chaos` must still pass.
+- **Manager code** (`lock.js`): a 4 or 6 digit code per device, never synced. Going to `S.role="boss"` from a tap goes through
+  `askCode()`. While `S.role` is `trainee` and `lockGet()` is set, never show the manager's account, logins or exports.
 - **Example café (`DEMO`)** never saves anything and never reaches an account. The hygiene record merges phones by time:
   add entries, never edit old ones, and keep `cleanHyg` giving the same result in any order.
 - **No inline scripts or handlers.** No `<script>` blocks, `onclick="…"`, `javascript:` URLs, `eval` or
