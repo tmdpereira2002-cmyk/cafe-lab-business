@@ -10,6 +10,8 @@
     "e2e": "node tests/e2e.js",
     "test:xss": "node tests/xss-fuzz.js",
     "test:update": "node tests/update.mjs",
+    "www": "node scripts/build-www.mjs",
+    "check:rules": "cmp firestore.rules ../Cafe-lab/firestore.rules",
     "check:version": "node scripts/check-version.mjs",
     "test:chaos": "node tests/chaos.js",
     "test:stress": "node tests/stress.js",

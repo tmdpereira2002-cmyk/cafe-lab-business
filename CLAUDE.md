@@ -43,7 +43,7 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - **Staff logins use `staffDomain`** (`config.js`, default `staff.cafelab.invalid`): staff e-mails are
   `<username>@staffDomain`, never real addresses. Staff can't reset passwords by e-mail; the manager removes
   the login and makes a new one. Never send mail to staff or team addresses.
-- **Same origin as the home app** (`/cafe-lab/`): localStorage and IndexedDB are shared. Use this app's
+- **Own web address** (https://cafe-lab-business.web.app), apart from the home app since January 2027. At the old shared address people can still have data of both apps, so keep to the prefixes: use this app's
   prefixes (`clb…`, `cafeWork…`, Firebase app name `clb`) and only ever erase this app's keys.
 - **Deleting and erasing:** await every step (terminate Firestore before deleting its databases), and
   reload only at the end.
@@ -51,7 +51,9 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 
 ## Commands
 
-- **GitHub runs the tests by itself** (`.github/workflows/tests.yml`): on a pull request in groups side by side, about 3 minutes, one result called `test`; the damaged-data test in the Safari engine runs only after the merge to `main`. A branch without a pull request isn't tested. Locally, run only the tests your change touches. After a merge, check the `tests` run on `main` and fix what fails there first. A new test script must be added to a group in that file.
+- **GitHub runs the tests by itself** (`.github/workflows/tests.yml`): once, when a pull request is opened, in groups side by side, about 3 minutes, one result called `test`. **Free minutes:** the code is private, and GitHub gives 12 dollars of free machine time a month for both repos together (a normal machine costs $0.006 a minute, a Mac $0.062; one pull request with its merge costs about $0.16). When it is used up, tests and the deploy stop until the next month; nothing is ever charged. So: run the tests your change touches on your own machine first, open the pull request when it is finished, and don't expect a new run after another push. Another run: put the label `run-tests` on the pull request (take it off first if it is there), or re-run only the failed jobs. Dependabot's pull requests run only with that label. After a merge only the version check and the damaged-data test in the Safari engine run on `main`: check the `tests` run there and fix what fails first. A new test script must be added to a group in that file.
+- **Going online** (`.github/workflows/deploy.yml`): every merge to `main` puts the app on Firebase Hosting (https://cafe-lab-business.web.app) in about a minute and checks that the new `VERSION` is there. Only files from `scripts/build-www.mjs` are published, so a new file for the app must be listed in `SHELL` (`sw.js`). Headers are in `firebase.json`. If the free minutes are used up, see README, "Putting the app online".
+- **firestore.rules** must be the same in both repos: `npm run check:rules` compares them when both are cloned side by side (GitHub can't any more, because the code is private).
 - `npm run build`: rebuild `cloud.js` from `src/cloud.js`.
 - `npm test`: Firestore rules tests (starts the Firestore emulator).
 - `npm run e2e`: end-to-end test in Chromium and WebKit (starts the Auth and Firestore emulators).
