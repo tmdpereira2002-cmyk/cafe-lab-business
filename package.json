@@ -14,6 +14,7 @@
     "test:chaos": "node tests/chaos.js",
     "test:stress": "node tests/stress.js",
     "test:plus": "node tests/plus.js",
+    "test:lang": "node tests/lang.mjs",
     "test:keyboard": "node tests/keyboard.js",
     "test:worklog": "node tests/worklog.js"
   },

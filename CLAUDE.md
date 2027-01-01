@@ -4,7 +4,11 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 `app.js` (the whole app), `app-extras.js` (dialog fallback, offline bar, erase-device, start-up rescue), `update.js` (updates),
 `lock.js` (loaded before `app.js`: the manager's code), `cafe-plus.js` (loaded before `app.js`: hygiene record, allergens, extra coffees, shot timer, weekly card, example café),
 `art.js` (drink pictures), `milk.js`, `ui-kit.js`, `config.js` (public Firebase config), `cloud.js` (built from `src/cloud.js`),
-`sw.js` (service worker), `firestore.rules`, `tests/`. Texts are in English, Dutch and Portuguese: keep all three.
+`sw.js` (service worker), `firestore.rules`, `tests/`. Texts are in English, Dutch, Portuguese and Italian: keep all four (see Languages).
+
+## Languages
+
+**Languages:** English, Portuguese and Dutch are written in the code; Italian is `lang/it.js` (English text -> Italian), fetched only by people who use it and looked up by `lang.js` (the same file in both repos; its first lines say how to add another language). Every new visible string needs EN, NL and PT in the code (`L()`/`T()`/`T3()`) and IT in `lang/it.js`. The terms, processing agreement, contact and licences pages are English and Dutch only. A changed English text needs its key in `lang/it.js` changed too. `npm run test:lang` walks through every screen in all four languages and fails on a text in the wrong language or without a translation. Short interface words must stay the same everywhere (Dutch *instellen* for dial in, Portuguese *proporção* for ratio, Italian *macinatura*, *estrazione*, *rapporto*).
 
 ## Security conventions
 
