@@ -75,6 +75,9 @@ function setPath(o, p, val) { let x = o; for (let i = 0; i < p.length - 1; i++) 
     // bean freshness: whole calendar days, and a roast date in the future is refused instead of shown as negative days
     const fresh = await page.evaluate(() => { toolsHTML(); const at = n => CALCS.fresh({ date: dayKey(Date.now() - n * 864e5), rest: 7 }); return [at(0), at(10), at(-5), CALCS.fresh({ date: 'x', rest: 7 })]; });
     if (!/>0</.test(fresh[0]) || !/>10</.test(fresh[1]) || !/future/.test(fresh[2]) || !/roast date/.test(fresh[3])) { failures++; console.log(`FAIL ${kind} bean freshness:`, fresh); }
+    // machine types are looked up with own(): a saved type such as "constructor" must not show code
+    const mt = await page.evaluate(() => mtype({ type: ['constructor', 'hx', 'toString', '__proto__'] }));
+    if (!mt || /function|native|object/i.test(mt)) { failures++; console.log(`FAIL ${kind} machine type names:`, mt); }
     const all = paths(good, [], [], 0).filter(p => !['role', 'section', 'savedAt'].includes(p[0]));
     const cases = [];
     // every top-level field (global and the open café's copy), each with every wrong value

@@ -35,6 +35,13 @@ jobs:
               git diff --exit-code cloud.js
               # no inline scripts or event handlers (blocked by the CSP)
               if grep -nE '<script>|<script [^>]*>[^<]|\son[a-z]+="' index.html privacy.html terms.html processing-agreement.html contact.html licenses.html; then exit 1; fi
+              # firestore.rules must match the Café Lab home app's copy. A warning, not a failure:
+              # a rules change lands in both repos one after the other.
+              if curl -fsSL https://raw.githubusercontent.com/tmdpereira2002-cmyk/Cafe-lab/main/firestore.rules -o /tmp/home.rules; then
+                diff -u /tmp/home.rules firestore.rules || echo "::warning file=firestore.rules::firestore.rules differs from the Café Lab home app's copy. Keep the two identical."
+              else
+                echo "::warning::Could not fetch the Café Lab home app's firestore.rules to compare."
+              fi
               npm test
               npm run e2e
           - name: End to end (Safari engine)
@@ -77,7 +84,7 @@ jobs:
         if: matrix.emulators
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: Install
         run: npm ci
       - name: Install the browser
@@ -116,7 +123,7 @@ jobs:
         if: matrix.emulators
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: Install
         run: npm ci
       - name: Install the browser
