@@ -1,0 +1,43 @@
+# Puts the app online (Firebase Hosting) after every merge to main. Also by hand: Actions > deploy > Run workflow.
+# There is no password or key in GitHub: for each run GitHub vouches for "this repository, branch main", and Google
+# gives back access for a few minutes that can only publish websites (see README, "Putting the app online").
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: deploy   # one at a time, the newest last
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Collect the app's files
+        run: node scripts/build-www.mjs
+      - name: Put them online
+        run: |
+          umask 077
+          P="projects/979873187518/locations/global/workloadIdentityPools/github/providers/github"
+          cat > "$RUNNER_TEMP/google.json" <<EOF
+          {"type":"external_account","audience":"//iam.googleapis.com/$P","subject_token_type":"urn:ietf:params:oauth:token-type:jwt",
+           "token_url":"https://sts.googleapis.com/v1/token",
+           "service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/website-deploy@cafe-lab-6fd23.iam.gserviceaccount.com:generateAccessToken",
+           "credential_source":{"url":"$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://iam.googleapis.com/$P","headers":{"Authorization":"Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN"},
+            "format":{"type":"json","subject_token_field_name":"value"}}}
+          EOF
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/google.json" npx -y firebase-tools@16.0.1 deploy --only hosting --project cafe-lab-6fd23 --non-interactive
+      - name: The new version is really online
+        run: |
+          want=$(grep -oE 'VERSION ?= ?"[^"]+"' sw.js | head -n 1)
+          for n in 1 2 3 4 5 6; do got=$(curl -fsS "https://cafe-lab-business.web.app/sw.js?n=$n" | grep -oE 'VERSION ?= ?"[^"]+"' | head -n 1 || true); echo "want $want, online $got"; [ "$want" = "$got" ] && exit 0; sleep 5; done; exit 1

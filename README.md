@@ -2,7 +2,7 @@
 
 Café training and management app: boss and trainee menus, house drinks, calculators, cleaning routines, coffee knowledge and a commercial equipment guide. Works offline; install it from the browser.
 
-Live: https://tmdpereira2002-cmyk.github.io/cafe-lab-business/
+Live: https://cafe-lab-business.web.app/
 
 ## Accounts
 
@@ -41,7 +41,16 @@ logging 4510) and never the live project. See `CLAUDE.md` for the code conventio
 ## Releasing
 
 1. Bump `VERSION` in `sw.js` (and add new offline files to `SHELL`).
-2. Run the tests above, then push to `main`: GitHub Pages serves the site.
+2. Run the tests above, then merge to `main`: that puts it online.
+
+## Putting the app online
+
+The app is on Firebase Hosting, project `cafe-lab-6fd23`, site `cafe-lab-business`: https://cafe-lab-business.web.app/. A merge to `main` puts it online by itself (`.github/workflows/deploy.yml`).
+
+- **No key is stored at GitHub.** Google trusts runs of exactly these two repositories on branch `main` (Workload Identity Federation: pool `github`, provider `github`) and lets them act as `website-deploy@cafe-lab-6fd23.iam.gserviceaccount.com`, which can only publish websites.
+- **By hand** (for example when GitHub's free minutes are used up): `npx firebase login`, `node scripts/build-www.mjs`, `npx firebase-tools deploy --only hosting --project cafe-lab-6fd23`.
+- **Back to an older version:** Firebase console, Hosting, the site, Release history, the three dots, Roll back. Phones only take it when its `VERSION` differs from theirs, which it does.
+- **Own domain later:** Firebase console, Hosting, the site, Add custom domain. Then follow "Web address" in the home app's `CLAUDE.md`.
 
 ## Firestore rules
 

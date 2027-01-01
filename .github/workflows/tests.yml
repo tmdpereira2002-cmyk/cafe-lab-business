@@ -1,7 +1,8 @@
-# Runs the tests on every pull request and again on main after a merge.
-# The groups run side by side, so a pull request waits only for the slowest one (about 3 minutes, was 10).
-# The damaged-data test in the Safari engine runs after the merge, not on the pull request:
-# if it fails on main, fix it in the next change. To run everything on a branch: Actions > tests > Run workflow.
+# Runs the tests once for every pull request, when it is opened. The groups run side by side (about 3 minutes).
+# The code is private, so GitHub's free minutes are limited (see CLAUDE.md, "Free minutes"). That is why:
+# - a new push to an open pull request does not run them again. Ask for another run with the label "run-tests" (take it off first if it is on);
+# - after the merge only the version check and the slow damaged-data test in the Safari engine run, on main: fix what fails there first;
+# - Dependabot's pull requests and drafts only run with the label.
 # "test" at the end is the one result to look at (and to require, if main gets protected).
 # Actions are pinned to exact commits so a hijacked tag cannot run code here.
 name: tests
@@ -9,15 +10,20 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, reopened, ready_for_review, labeled]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'run-tests' && github.run_id || '' }}
   cancel-in-progress: true
 jobs:
   check:
     name: ${{ matrix.name }}
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' &&
+      (github.event.action == 'labeled' && github.event.label.name == 'run-tests' ||
+      github.event.action != 'labeled' && !github.event.pull_request.draft && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -35,13 +41,6 @@ jobs:
               git diff --exit-code cloud.js
               # no inline scripts or event handlers (blocked by the CSP)
               if grep -nE '<script>|<script [^>]*>[^<]|\son[a-z]+="' index.html privacy.html terms.html processing-agreement.html contact.html licenses.html; then exit 1; fi
-              # firestore.rules must match the Café Lab home app's copy. A warning, not a failure:
-              # a rules change lands in both repos one after the other.
-              if curl -fsSL https://raw.githubusercontent.com/tmdpereira2002-cmyk/Cafe-lab/main/firestore.rules -o /tmp/home.rules; then
-                diff -u /tmp/home.rules firestore.rules || echo "::warning file=firestore.rules::firestore.rules differs from the Café Lab home app's copy. Keep the two identical."
-              else
-                echo "::warning::Could not fetch the Café Lab home app's firestore.rules to compare."
-              fi
               npm test
               npm run e2e
           - name: End to end (Safari engine)
@@ -110,6 +109,7 @@ jobs:
           - name: Damaged data (Safari engine)
             browser: webkit
             run: |
+              [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || npm run check:version
               npm run test:chaos
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -139,14 +139,18 @@ jobs:
           E2E_BROWSER: ${{ matrix.browser }}
   test:
     needs: [check, after-merge]
-    if: ${{ !cancelled() }}   # a run replaced by a newer push is not a failure
-    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && !(needs.check.result == 'skipped' && needs.after-merge.result == 'skipped') }}   # a run replaced by a newer one is not a failure
+    runs-on: ubuntu-slim   # a few seconds on the cheapest machine
     timeout-minutes: 5
     steps:
       - name: Every group passed
         run: |
           echo "side by side: $CHECK, after a merge: $AFTER"
-          [ "$CHECK" = success ] && { [ "$AFTER" = success ] || { [ "$AFTER" = skipped ] && [ "$EVENT" = pull_request ]; }; }
+          case "$EVENT" in
+            pull_request) [ "$CHECK" = success ] ;;
+            push) [ "$AFTER" = success ] ;;
+            *) [ "$CHECK" = success ] && [ "$AFTER" = success ] ;;
+          esac
         env:
           CHECK: ${{ needs.check.result }}
           AFTER: ${{ needs.after-merge.result }}

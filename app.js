@@ -1,5 +1,5 @@
 "use strict";
-// Clickjacking guard: GitHub Pages can't send frame-ancestors, so refuse to run inside another site's frame.
+// Clickjacking guard: the website also sends frame-ancestors (firebase.json); refuse to run inside another site's frame.
 if(window.top!==window.self){const k=()=>{document.body.textContent="";const a=document.createElement("a");a.href=location.href;a.target="_top";a.rel="noopener";a.textContent="Open Café Lab Business";document.body.append(a)};k();addEventListener("DOMContentLoaded",k);addEventListener("load",k);throw new Error("Café Lab Business does not run inside a frame")}
 /* Café Lab Business: the whole app (views, café data, sync, accounts).
    Loaded as a classic script at the end of <body>, before the deferred cloud.js, milk.js and ui-kit.js run,
@@ -1857,4 +1857,4 @@ function installBar(o){
   return paint;
 }
 
-installBar({name:"Café Lab Business",url:"https://tmdpereira2002-cmyk.github.io/cafe-lab-business/",getDeferred:()=>deferredInstall,clearDeferred:()=>{deferredInstall=null},t:T,place:el=>{const h=document.querySelector("header");h.insertAdjacentElement("afterend",el);el.style.margin="12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))"}});
+installBar({name:"Café Lab Business",url:"https://cafe-lab-business.web.app/",getDeferred:()=>deferredInstall,clearDeferred:()=>{deferredInstall=null},t:T,place:el=>{const h=document.querySelector("header");h.insertAdjacentElement("afterend",el);el.style.margin="12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))"}});
