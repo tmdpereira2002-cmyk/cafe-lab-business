@@ -3,7 +3,7 @@
 const { test, before, after, beforeEach, describe } = require('node:test');
 const fs = require('fs'), path = require('path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, arrayUnion, arrayRemove, deleteField, serverTimestamp, setLogLevel } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, arrayUnion, arrayRemove, deleteField, serverTimestamp, setLogLevel, collectionGroup } = require('firebase/firestore');
 setLogLevel('silent'); // refused writes are expected here; don't print each one
 
 const PROJECT = 'demo-cafelab-biz';
@@ -255,5 +255,30 @@ describe('Business: bizUsers and bizAccounts', () => {
   test('the early bizAccounts collection is closed', async () => {
     await assertFails(getDoc(doc(as(ANA), 'bizAccounts', ANA)));
     await assertFails(setDoc(doc(as(ANA), 'bizAccounts', ANA), { a: 1 }));
+  });
+});
+
+// ways in that an attacker would try around the edges of the rules (audit of 1 January 2027)
+describe('Business: side doors', () => {
+  test('nobody can search the work logs of every café at once', async () => {
+    for (const db of [as(OWNER, pw(true)), as(ANA), as(STRANGER), anon()]) {
+      await assertFails(getDocs(collectionGroup(db, 'work')));
+      await assertFails(getDocs(query(collectionGroup(db, 'work'), where('v', '==', 1))));
+    }
+  });
+  test('a place the rules do not name is closed, also under your own documents', async () => {
+    for (const db of [as(OWNER, pw(true)), as(ANA)])
+      for (const p of ['anything/x', `users/${OWNER}/sub/x`, `bizCafes/${OWNER}/other/x`, `bizCafes/${OWNER}/work/${ANA}/deep/x`]) {
+        await assertFails(getDoc(doc(db, p)));
+        await assertFails(setDoc(doc(db, p), { a: 1 }));
+      }
+  });
+  test('a café opens only for a password login, whatever other way of signing in claims the same id', async () => {
+    for (const p of ['anonymous', 'custom', 'apple.com', 'google.com', 'phone']) {
+      const db = as(ANA, { email_verified: true, firebase: { sign_in_provider: p } });
+      await assertFails(getDoc(doc(db, 'bizCafes', OWNER)));
+      await assertFails(setDoc(doc(db, 'bizCafes', OWNER, 'work', ANA), work()));
+      await assertFails(getDoc(doc(db, 'bizUsers', ANA)));
+    }
   });
 });
