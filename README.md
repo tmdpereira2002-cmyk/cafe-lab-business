@@ -58,3 +58,7 @@ Deploy after the rules tests pass, and before (or together with) the app release
 ## Shared with Café Lab
 
 `theme.css`, `icons.js`, `library.js`, `lib/`, `milk.js`, `fonts.css` and `fonts/` are straight copies from the Café Lab repo: change them there and copy them over. `art.js` is the part of the Café Lab `art.js` that draws drinks, plus colours for matcha, chai, tea, syrup and filter. Everything that is only for this app's look lives in `biz.css`.
+
+## Rights
+
+All rights reserved, see [LICENSE](LICENSE). The code is readable here, but it is not open source.
