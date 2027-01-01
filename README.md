@@ -11,6 +11,9 @@ Live: https://tmdpereira2002-cmyk.github.io/cafe-lab-business/
 - **Staff:** the manager makes a personal login for each barista (username like `ana-k3f9x`, at least
   8 characters of password). Staff see everything they need, and log shots, routine ticks and tests in their
   own work log. Removing a login signs that person out on every phone and deletes the login.
+- **Manager code:** on a phone or tablet that baristas use too, the manager can lock their part with a code of
+  4 or 6 digits (Café setup, or the lock in the header). It locks after 5 minutes without use and when the app
+  is closed. Per device; the manager's password takes a forgotten code off.
 - **Your data** (account panel): download the café's data (manager) or your own (staff), delete the café and
   account or your own login (type the word and your password), and erase this device's copy.
 - Legal pages: `privacy.html`, `terms.html`, `processing-agreement.html`, `contact.html`, `licenses.html`.

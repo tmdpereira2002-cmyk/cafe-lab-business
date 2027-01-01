@@ -112,6 +112,45 @@ function stub(uid) {
   ok(!hostile.length, 'hostile and damaged records are shown as text', hostile);
   await p.context().close();
 
+  /* the code on the manager part (lock.js) */
+  {
+    const k = await open('ownerUid'), kv = (f, a) => k.evaluate(f, a), role = () => kv(() => S.role), err = () => k.innerText('#lkErr');
+    const type = async (sel, v) => { await k.click(sel); await k.locator(sel).pressSequentially(v); }, opens = () => k.waitForFunction(() => S.role === 'boss' && !document.querySelector('#dlg').open, null, { timeout: 8000 }).then(() => true, () => false);
+    await kv(() => { S.lang = 'en'; S.section = 'setup'; go(); });
+    await k.click('#lockBox [data-lock="change"]');
+    ok(await kv(() => [...document.querySelectorAll('[data-lksize]')].map(b => b.textContent).join()) === '4 digits,6 digits', 'code: the manager chooses 4 or 6 digits');
+    await type('#lkNew', '1234'); await type('#lkNew2', '1234'); await k.click('#lkGo'); ok(/easy to guess/.test(await err()), 'code: 1234 is refused');
+    await k.fill('#lkNew', ''); await type('#lkNew', '2580'); await k.fill('#lkNew2', '2581'); await k.click('#lkGo'); ok(/not the same/.test(await err()), 'code: two different codes are refused');
+    await type('#lkNew2', '25a80'); await k.click('#lkGo'); await k.waitForSelector('#lockBox [data-lock="now"]');
+    ok(await kv(() => !JSON.stringify(localStorage).includes('2580') && !JSON.stringify(snapDoc()).includes(lockGet().h)), 'code: never saved readable, and never sent to the café');
+    await k.click('#lockBtn');
+    ok(await kv(() => S.role === 'trainee' && !document.querySelector('#lockBox') && document.querySelector('#lockBtn').hidden), 'lock: the button in the header leaves the barista view');
+    await show(k, 'account', 'trainee');
+    ok(await kv(() => !document.querySelector('#signOut,#dlData,#delGo,[data-rmstaff],#eraseDev') && !document.body.innerText.includes('boss@example.com')), 'locked: no staff logins, data, e-mail or sign-out');
+    await k.click('#roleBoss'); ok(await role() === 'trainee' && await k.isVisible('#lkCode'), 'locked: "Manager" asks for the code');
+    await type('#lkCode', '9999'); await k.waitForSelector('#lkErr:not([hidden])'); ok(/isn't right/.test(await err()) && await role() === 'trainee', 'a wrong code stays locked');
+    await type('#lkCode', '2580'); ok(await opens(), 'the right code opens the manager part');
+    await k.reload(); await k.waitForFunction(() => window.__clbOK); ok(await role() === 'boss', 'an update that reloads the app doesn\'t ask again');
+    await kv(() => sessionStorage.clear()); await k.reload(); await k.waitForFunction(() => window.__clbOK); ok(await role() === 'trainee', 'closed and opened again: locked');
+    await k.click('#roleBoss'); await type('#lkCode', '2580'); await opens();
+    await kv(() => { S.section = 'recipes'; go(); editPrices(); lockUsed -= 5 * 60000; }); await k.mouse.click(5, 5);
+    ok(await kv(() => S.role === 'trainee' && !document.querySelector('dialog[open]')), 'five minutes without a touch: locked, also with a window open');
+    for (let i = 0; i < 5; i++) { await k.click('#roleBoss'); await type('#lkCode', '111' + i); await k.waitForSelector('#lkErr:not([hidden])'); await k.click('#dlgX'); }
+    await k.click('#roleBoss'); await type('#lkCode', '2580'); await k.waitForSelector('#lkErr:not([hidden])');
+    ok(/Try again in \d+ seconds/.test(await err()) && await role() === 'trainee', 'after 5 wrong codes even the right one has to wait');
+    await kv(() => { CLB.checkPassword = async p => { if (p !== 'right-password') throw Object.assign(new Error('x'), { code: 'auth/invalid-credential' }); return true; }; });
+    await k.click('#lkForgot'); await k.fill('#lkPw', 'nope'); await k.click('#lkGo'); await k.waitForSelector('#lkErr:not([hidden])'); ok(await role() === 'trainee', 'forgotten: a wrong password stays locked');
+    await k.fill('#lkPw', 'right-password'); await k.click('#lkGo'); await k.waitForSelector('#lkNew');
+    ok(await kv(() => S.role === 'boss' && !lockGet()), 'forgotten: the manager\'s password opens it and asks for a new code');
+    await k.click('[data-lksize="6"]'); await type('#lkNew', '258013'); await type('#lkNew2', '258013'); await k.click('#lkGo'); await k.waitForSelector('#lockBox [data-lock="now"]');
+    await k.click('#lockBtn'); await k.click('#roleBoss'); await type('#lkCode', '2580'); ok(await kv(() => document.querySelector('#lkErr').hidden && document.querySelector('#dlg').open), 'six digits: four are not enough');
+    await k.locator('#lkCode').pressSequentially('13'); ok(await opens(), 'six digits open it');
+    await show(k, 'setup'); await k.click('#lockBox [data-lock="off"]'); await type('#lkCode', '258013'); await k.waitForFunction(() => !lockGet()); ok(await role() === 'boss', 'switching it off asks for the code first');
+    await kv(() => localStorage.setItem('clbLock:ownerUid', '{"n":4,"h":7')); await kv(() => sessionStorage.clear()); await k.reload(); await k.waitForFunction(() => window.__clbOK);
+    await k.click('#roleBoss'); ok(await role() === 'trainee' && await k.isVisible('#lkPw'), 'a damaged code stays locked and opens with the password');
+    await k.context().close();
+  }
+
   /* Monday's card, and a tablet on the bar */
   {
     const t = await open('ownerUid', { width: 1180, height: 820 }, '2027-01-11T09:00:00');

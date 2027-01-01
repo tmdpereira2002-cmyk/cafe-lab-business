@@ -1,10 +1,14 @@
 # Café Lab Business: notes for working on this repo
 
 A static PWA (no framework, no build step except `cloud.js`). Files: `index.html` (markup, styles, CSP),
-`app.js` (the whole app), `app-extras.js` (dialog fallback, offline bar, erase-device, start-up rescue),
-`cafe-plus.js` (loaded before `app.js`: hygiene record, allergens, extra coffees, shot timer, weekly card, example café),
+`app.js` (the whole app), `app-extras.js` (dialog fallback, offline bar, erase-device, start-up rescue), `update.js` (updates),
+`lock.js` (loaded before `app.js`: the manager's code), `cafe-plus.js` (loaded before `app.js`: hygiene record, allergens, extra coffees, shot timer, weekly card, example café),
 `art.js` (drink pictures), `milk.js`, `ui-kit.js`, `config.js` (public Firebase config), `cloud.js` (built from `src/cloud.js`),
-`sw.js` (service worker), `firestore.rules`, `tests/`. Texts are in English, Dutch and Portuguese: keep all three.
+`sw.js` (service worker), `firestore.rules`, `tests/`. Texts are in English, Dutch, Portuguese and Italian: keep all four (see Languages).
+
+## Languages
+
+**Languages:** English, Portuguese and Dutch are written in the code; Italian is `lang/it.js` (English text -> Italian), fetched only by people who use it and looked up by `lang.js` (the same file in both repos; its first lines say how to add another language). Every new visible string needs EN, NL and PT in the code (`L()`/`T()`/`T3()`) and IT in `lang/it.js`. The terms, processing agreement, contact and licences pages are English and Dutch only. A changed English text needs its key in `lang/it.js` changed too. `npm run test:lang` walks through every screen in all four languages and fails on a text in the wrong language or without a translation. Short interface words must stay the same everywhere (Dutch *instellen* for dial in, Portuguese *proporção* for ratio, Italian *macinatura*, *estrazione*, *rapporto*).
 
 ## Security conventions
 
@@ -18,6 +22,8 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
   `access()` confirms the login lost the café.
 - **Stored or synced data never bricks the app.** New fields get a type check in `fixCafe()`/`fixState()`
   (and `parseRemote()` for server data). `npm run test:chaos` must still pass.
+- **Manager code** (`lock.js`): a 4 or 6 digit code per device, never synced. Going to `S.role="boss"` from a tap goes through
+  `askCode()`. While `S.role` is `trainee` and `lockGet()` is set, never show the manager's account, logins or exports.
 - **Example café (`DEMO`)** never saves anything and never reaches an account. The hygiene record merges phones by time:
   add entries, never edit old ones, and keep `cleanHyg` giving the same result in any order.
 - **No inline scripts or handlers.** No `<script>` blocks, `onclick="…"`, `javascript:` URLs, `eval` or
@@ -25,6 +31,7 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - **New network hosts** go in the CSP `connect-src` in `index.html` (the test server adds the emulator ports).
 - **Service worker:** add every new file the app needs offline to `SHELL` in `sw.js`, and **bump `VERSION`
   in `sw.js` on every release**.
+- **Updates** (`update.js`, the same file in both repos, first script on the page): the service worker saves a version as a whole and never mixes releases; `update.js` switches to it by itself when nothing is running, open or typed. **A change without a higher `VERSION` in `sw.js` never reaches a phone**: `npm run check:version` (GitHub runs it too) refuses that, also when two pull requests picked the same number. New timers or anything else an update may not interrupt go in `window.updateHooks.busy` (`app-extras.js`).
 - **New icon artwork gets a new file name** (`icon-v2-…` to `icon-v3-…`) in `manifest.webmanifest`, `sw.js` and the pages.
   Chrome on Android compares the icon's address, not the picture, so a phone keeps the old home-screen icon otherwise.
 - **Rules changes need tests.** Add cases to `tests/rules.test.js` and run `npm test` (emulator only).
@@ -49,6 +56,7 @@ A static PWA (no framework, no build step except `cloud.js`). Files: `index.html
 - `npm test`: Firestore rules tests (starts the Firestore emulator).
 - `npm run e2e`: end-to-end test in Chromium and WebKit (starts the Auth and Firestore emulators).
 - `npm run test:plus`: hygiene record, allergens, extra coffees, timer, adding a barista, weekly card, example café (offline).
-- `npm run test:xss`, `npm run test:chaos`, `npm run test:stress`, `npm run test:sw`, `npm run test:worklog`: HTML-injection fuzz,
-  damaged-data test, odd numbers and names, service-worker test, work-log merge and café size limits (offline, no emulators). `E2E_BROWSER=webkit` runs them in Safari's engine.
+- `npm run test:xss`, `npm run test:chaos`, `npm run test:stress`, `npm run test:update`, `npm run test:worklog`: HTML-injection fuzz,
+  damaged-data test, odd numbers and names, updates (whole, by themselves, never in the way), work-log merge and café size limits (offline, no emulators). `E2E_BROWSER=webkit` runs them in Safari's engine.
+- `npm run test:keyboard`: what you type stays above the on-screen keyboard, in every field and window, on phones and tablets (`keyboard.js`, the same file in both repos). A new bar fixed to the bottom must be hidden there while the keyboard is open.
 - Emulator ports (firebase.json): Firestore 8181, Auth 9199, hub 4410, logging 4510, UI off.

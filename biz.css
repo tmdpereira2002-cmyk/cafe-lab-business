@@ -135,3 +135,5 @@ button.weekRow{border-radius:0;display:flex;gap:10px;width:100%;text-align:left;
 @media (min-width:900px){body:has(.dial2) .wrap{max-width:1120px}.dial2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}}
 .algRow.edit>button:first-child{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:44px;background:none;border:0;padding:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .algRow.edit .algTags{margin-top:0}
+.lockForm{display:flex;flex-direction:column;gap:12px}.lockIn{text-align:center;font-size:26px!important;letter-spacing:.4em}#lockBtn{padding-left:10px;padding-right:10px}
+@media (max-width:345px){#lockBtn{padding:5px;margin-right:-4px}}
