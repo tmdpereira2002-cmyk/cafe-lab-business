@@ -39,6 +39,24 @@ function stub(uid) {
   }
   const show = (p, s, role = 'boss') => p.evaluate(([s, role]) => { S.role = role; S.section = s; go(); }, [s, role]);
 
+  /* found by the night test of 2 January 2027 */
+  {
+    const p = await open(''); await p.click('#lgLook'); await p.waitForSelector('.today');
+    const wide = await p.evaluate(() => { const N = 'a'.repeat(200), o = []; S.cafe = N; S.staff = [N, 'Ana']; S.me = N; S.signoff = { [N]: {} }; S.menu[0].name = N; S.beans[0].name = N; S.routines[0].items[0].t = N; for (const role of ['boss', 'trainee']) for (const [s] of MENUS[role]) { S.role = role; S.section = s; go(); if (document.documentElement.scrollWidth > innerWidth) o.push([role, s, document.documentElement.scrollWidth]); } return o; });
+    ok(!wide.length, 'a very long name never makes a screen too wide', wide);
+    ok(await p.evaluate(async () => { const set = Storage.prototype.setItem; DEMO = false; Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; localOnlySave(); await new Promise(r => setTimeout(r, 50)); Storage.prototype.setItem = set; DEMO = true; return /no space left/.test(document.querySelector('.toastA')?.textContent); }), 'a phone without space says that nothing was saved');
+    await p.context().close();
+    const q = await open(''); await q.click('[data-lglang="it"]'); await q.click('#lgLook'); await q.waitForFunction(() => S.lang === 'it' && /Oggi/.test(document.querySelector('#bnav').innerText)); ok(true, 'opening the example while a language is still loading shows it in that language'); await q.context().close();
+  }
+  /* the phone's back button */
+  {
+    const p = await open(''); await p.click('#lgLook'); await p.waitForSelector('.today'); const at = () => p.evaluate(() => S.role + ':' + S.section), back = async () => { await p.evaluate(() => history.back()); await p.waitForTimeout(120); return at(); }, to = s => p.evaluate(s => { S.section = s; go(); }, s), first = await at();
+    await to('staff'); await to('recipes'); await to('cost'); ok(await back() === 'boss:recipes', 'back goes to the screen before this one');
+    await p.evaluate(() => openDlg('', '<p>x</p>')); ok(await back() === 'boss:recipes' && await p.evaluate(() => !document.querySelector('dialog[open]') && getComputedStyle(document.body).overflow !== 'hidden'), 'back first closes the open window');
+    ok(await back() === 'boss:staff' && await back() === first, 'and then goes on, to the first screen'); await to('cost');
+    await p.evaluate(() => { S.role = 'trainee'; S.section = null; go(); }); await to('path'); ok(/^trainee/.test(await back()), 'back stays in the barista part'); await p.evaluate(() => history.back()); await p.waitForTimeout(400); ok(await at().then(x => /^trainee/.test(x), () => p.url() === 'about:blank'), 'back never opens the manager part from the barista part');
+    await p.context().close();
+  }
   /* the example café */
   {
     const p = await open(''); const before = await p.evaluate(() => JSON.stringify(localStorage));

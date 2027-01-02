@@ -5707,5 +5707,6 @@ D:{
 "espresso dialled in at {0}":"espresso regolato alle {0}",
 "espresso dialled in at {0} by {1}":"espresso regolato alle {0} da {1}",
 "Traditional, with {0} group heads":"Tradizionale, con {0} gruppi",
+"Not saved: this device has no space left. Free up some space and try again.":"Non salvato: su questo dispositivo non c'è più spazio. Libera un po' di spazio e riprova.",
 "Processing agreement":"Accordo sul trattamento dei dati"
 }});

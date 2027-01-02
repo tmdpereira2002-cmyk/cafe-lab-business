@@ -36,7 +36,7 @@ nav.menu button[aria-current="true"]{background:var(--ink);color:var(--bg);box-s
 .panel>h2:first-child,.panel>h3:first-child{margin-top:0}
 .card{background:var(--surface)}
 .panel .card{background:var(--bg);box-shadow:none}
-.out{border-radius:var(--r-m);background:var(--crema-soft)}
+.out{border-radius:var(--r-m);background:var(--crema-soft)}.out .ok{color:color-mix(in srgb,var(--good) 80%,var(--ink))}
 .dcard{border:0;border-radius:var(--r-l);box-shadow:var(--sh-1)}
 .dcard .art{background:var(--gold-soft)}
 .dcard.add{box-shadow:none;border:1.5px dashed var(--line);color:var(--crema)}
@@ -137,3 +137,8 @@ button.weekRow{border-radius:0;display:flex;gap:10px;width:100%;text-align:left;
 .algRow.edit .algTags{margin-top:0}
 .lockForm{display:flex;flex-direction:column;gap:12px}.lockIn{text-align:center;font-size:26px!important;letter-spacing:.4em}#lockBtn{padding-left:10px;padding-right:10px}
 @media (max-width:345px){#lockBtn{padding:5px;margin-right:-4px}}
+/* a very long name without a space breaks instead of pushing the page wide */
+#view h2,#view h3,#view h4,#view p,#view .tcard small,#view .tcard b,#view .kchip,#view .row.spread>span,#view .row.spread>b,#view .panel b,#view .cafeRow>:not(button),#view .cafeRow b,#view .rTask span,#view summary,#view li,#view td,#view label,#view .hint,#view span,.dlgHead h2,.undoBar span{overflow-wrap:anywhere;min-width:0}
+#view .kchip{max-width:100%;white-space:normal}
+#view .cafeRow>button{flex:none}@media (max-width:340px){#view .tcard span{font-size:12.5px;letter-spacing:-.02em}}
+figure.eqFig{text-align:center}
