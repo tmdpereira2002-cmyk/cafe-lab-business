@@ -27,8 +27,8 @@ function lockStart(){if(S.role!=="boss"||!lockGet())return;if(lockFresh())lockMa
 function lockNow(){try{sessionStorage.removeItem("clbOpen")}catch(e){}
  const skip=document.querySelector('#tourBox [data-tour="skip"]');if(skip)skip.click();document.querySelectorAll("dialog[open]").forEach(d=>d.close());
  slDone=null;slPw="";S.role="trainee";if(!(shotT&&S.section==="dial"))S.section=null;go()} // a running shot timer goes on
-const lockDue=()=>S.role==="boss"&&Date.now()-lockUsed>=LOCK_IDLE&&!!lockGet();
-function lockTouch(){if(lockDue())return lockNow();lockUsed=Date.now();if(S.role==="boss"&&lockUsed-lockWrote>5000&&lockGet())lockMark()}
+const lockDue=()=>!!window.__clbOK&&S.role==="boss"&&Date.now()-lockUsed>=LOCK_IDLE&&!!lockGet();
+function lockTouch(){if(!window.__clbOK)return;if(lockDue())return lockNow();lockUsed=Date.now();if(S.role==="boss"&&lockUsed-lockWrote>5000&&lockGet())lockMark()}
 // (not "scroll": a sync update scrolls by itself, and would keep a forgotten tablet open)
 ["pointerdown","keydown"].forEach(n=>addEventListener(n,e=>{if(lockDue()){e.preventDefault();e.stopPropagation()}lockTouch()},true));
 addEventListener("wheel",lockTouch,{capture:true,passive:true});

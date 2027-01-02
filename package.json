@@ -15,6 +15,9 @@
     "test:stress": "node tests/stress.js",
     "test:plus": "node tests/plus.js",
     "test:lang": "node tests/lang.mjs",
+    "test:advice": "node tests/advice-lang.mjs",
+    "test:look": "node tests/look.mjs",
+    "test:press": "node tests/press.mjs",
     "test:keyboard": "node tests/keyboard.js",
     "test:worklog": "node tests/worklog.js"
   },

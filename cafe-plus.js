@@ -120,11 +120,11 @@ const ALG=()=>[["milk",T3("Milk","Melk","Leite")],["gluten",T3("Gluten","Gluten"
 const ALG_KEYS=["milk","gluten","soy","nuts","peanut","egg","sesame","sulphite","lupin","mustard","celery","fish","shell","mollusc"];
 const fixAl=v=>ALG_KEYS.filter(k=>cArr(v).includes(k));
 const algName=k=>(ALG().find(x=>x[0]===k)||[0,k])[1];
-// the app's own guess for an option, from its name in any of the three languages
+// the app's own guess for an option, from its name in any of the four languages
 function guessOpt(n){const t=(isO(n)?Object.values(n).join(" "):String(n||"")).toLowerCase(),out=[];
- if(/\boat|haver|aveia/.test(t))out.push("gluten");if(/soy|soja/.test(t))out.push("soy");if(/almond|amandel|am[êe]ndoa|cashew|caju|hazelnut|hazelno|avel[ãa]|walnut|walno|noz|pistach/.test(t))out.push("nuts");if(/peanut|pinda|amendoim/.test(t))out.push("peanut");
- if(/whole|skim|volle|halfvol|meio.gordo|gordo|magere|magro|lacto|cream|slagroom|chantilly|natas|cow|koe|vaca|caramel sauce|karamelsaus/.test(t))out.push("milk");
- if(/^milk$|^melk$|^leite$/.test(t.trim()))out.push("milk");return ALG_KEYS.filter(k=>out.includes(k))}
+ if(/\boat|haver|aveia|avena|\borzo|barley|\bgerst|cevada/.test(t))out.push("gluten");if(/soy|soja|\bsoia/.test(t))out.push("soy");if(/almond|amandel|am[êe]ndoa|cashew|caju|hazelnut|hazelno|avel[ãa]|walnut|walno|noz|pistac|mandorl|nocciol|\bnoci\b|anacard/.test(t))out.push("nuts");if(/peanut|pinda|amendoim|arachid/.test(t))out.push("peanut");
+ if(/whole|skim|volle|halfvol|meio.gordo|gordo|magere|magro|lacto|cream|slagroom|chantilly|natas|cow|koe|vaca|mucca|intero|scremato|\bpanna\b|caramel sauce|karamelsaus|salsa al caramello/.test(t))out.push("milk");
+ if(/^milk$|^melk$|^leite$|^latte( fresco)?$/.test(t.trim()))out.push("milk");return ALG_KEYS.filter(k=>out.includes(k))}
 // the recipe without the milk the guest picks
 const guessDrink=d=>{const l=cArr(d.layers).map(x=>x[0]);return l.includes("cream")||!d.milk&&(l.includes("milk")||l.includes("foam")||l.includes("oat"))?["milk"]:[]};
 const needsPack=d=>cArr(d.layers).some(x=>["choc","chai","matcha","syrup"].includes(x[0]))||d.powder>0;
@@ -213,7 +213,7 @@ function wireTimer(){const b=$("#dTimer");if(!b)return;const paint=()=>{const x=
   try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>{if(shotT===me)me.lock=l;else l.release()}).catch(()=>{})}catch(e){}};
  document.querySelectorAll("[data-gstep]").forEach(x=>x.onclick=()=>{const i=$("#dGrind"),v=i.value.trim(),n=num(v),dec=(v.split(/[.,]/)[1]||"").length;if(!/^\d+([.,]\d+)?$/.test(v)||!isFinite(n)){i.focus();return}
   const r=Math.max(0,n+ +x.dataset.gstep*Math.pow(10,-dec)).toFixed(dec);i.value=v.includes(",")?r.replace(".",","):r})}
-const grindField=(id,val,ph)=>`<label class="field"><span>${T3("Grinder setting","Maalstand","Regulação do moinho")}</span><span class="stepIn"><button type="button" class="ghost" data-gstep="-1" aria-label="${T3("One step lower","Eén stap lager","Um passo abaixo")}">−</button><input id="${id}" value="${esc(val)}" placeholder="${ph}"><button type="button" class="ghost" data-gstep="1" aria-label="${T3("One step higher","Eén stap hoger","Um passo acima")}">+</button></span></label>`;
+const grindField=(id,val,ph)=>`<label class="field" for="${id}"><span>${T3("Grinder setting","Maalstand","Regulação do moinho")}</span><span class="stepIn"><button type="button" class="ghost" data-gstep="-1" aria-label="${T3("One step lower","Eén stap lager","Um passo abaixo")}">−</button><input id="${id}" value="${esc(val)}" placeholder="${ph}"><button type="button" class="ghost" data-gstep="1" aria-label="${T3("One step higher","Eén stap hoger","Um passo acima")}">+</button></span></label>`;
 
 /* ---------- 5. last week in one card, for the manager ---------- */
 function weekStats(){const now=new Date(),mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7-7),days=[0,1,2,3,4,5,6].map(i=>dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i,12))),inW=d=>d>=days[0]&&d<=days[6];
@@ -248,7 +248,12 @@ function demoCafe(){const now=new Date(),at=(d,h,m)=>new Date(now.getFullYear(),
   dial:{log,full:[],history:[],lastGrind:"4.4",sps:2,every:7,target:{dose:18,yield:36,lo:25,hi:32},house:{grind:"4.4",dose:18,yield:36,lo:25,hi:32,temp:93,pre:3,beans:T3("House blend","Huisblend","Lote da casa"),at:at(3,7,20).toISOString(),by:T3("manager","manager","gerente")}}}}
 function startDemo(){DEMO=true;const lang=S.lang,g=document.getElementById("loginGate");if(g)g.remove();document.body.classList.remove("gated");
  S=fixState({...JSON.parse(JSON.stringify(DEF)),menu:DEFAULT_MENU.map(fromTpl),menuVer:2,...demoCafe()});S.lang=lang;S.role="boss";S.section=null;S.cur="c1";S.cafes={};ensureCafeDefaults();stashCafe();go()}
-function leaveDemo(mode){try{sessionStorage.setItem("clbMode",mode)}catch(e){}location.reload()}
+// another language inside the example: its made-up names change along, what somebody typed there stays
+function demoLang(to){if(!DEMO||to===S.lang)return;const was=S.lang,make=l=>{S.lang=l;return demoCafe()},swap={},a=make(was),b=make(to);S.lang=was;
+ (function pair(x,y){if(typeof x==="string"){if(typeof y==="string"&&x!==y)swap[x]=y}else if(x&&y&&typeof x==="object")Object.keys(x).forEach(k=>pair(x[k],y[k]))})(a,b);
+ (function walk(o,d){if(!o||typeof o!=="object"||d>9)return;Object.keys(o).forEach(k=>{if(typeof o[k]==="string"){if(own(swap,o[k]))o[k]=swap[o[k]]}else walk(o[k],d+1)})})(S,0)}
+// nothing from the example is kept, only the language somebody picked in it
+function leaveDemo(mode){try{sessionStorage.setItem("clbMode",mode);const o=JSON.parse(localStorage.getItem(KEY)||"{}");localStorage.setItem(KEY,JSON.stringify({...(o&&typeof o==="object"?o:{}),lang:S.lang}))}catch(e){}location.reload()}
 // one quiet bar under the header: the example café, or the manager looking at the barista view
 function paintTopBar(){let b=$("#topBar");const see=IS_OWNER&&S.role==="trainee";if(!DEMO&&!see){if(b)b.remove();return}if(!b){b=document.createElement("div");b.id="topBar";b.setAttribute("role","status");document.querySelector("header").insertAdjacentElement("afterend",b)}
  b.innerHTML=`<div class="wrap"><span>${DEMO?`<b>${T3("Example café","Voorbeeldcafé","Café de exemplo")}</b>: ${T3("made up, and nothing is saved.","verzonnen, en niets wordt bewaard.","inventado, e nada fica guardado.")}`:see&&lockGet()?T3("The manager part is locked.","Het managergedeelte is vergrendeld.","A parte do gerente está bloqueada."):T3("This is what your baristas see.","Dit is wat je barista's zien.","Isto é o que os teus baristas veem.")}</span><span class="row">${see?`<button type="button" class="ghost" data-role="boss" id="roleBoss">${see&&lockGet()?"🔒 "+T3("Manager","Manager","Gerente"):T3("Back to manager","Terug naar manager","Voltar a gerente")}</button>`:`<button type="button" class="ghost" data-role="trainee" id="roleTrainee">${T3("See as barista","Bekijk als barista","Ver como barista")}</button>`}${DEMO?`<button type="button" class="btn" id="demoUp">${T3("Create my café","Mijn café maken","Criar o meu café")}</button>`:""}</span></div>`;

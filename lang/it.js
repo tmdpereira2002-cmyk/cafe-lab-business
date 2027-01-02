@@ -5009,6 +5009,7 @@ D:{
 "extraction yield":"resa di estrazione",
 "Enter the roast date.":"Inserisci la data di tostatura.",
 "This roast date is in the future. Check the date.":"Questa data di tostatura è nel futuro. Controlla la data.",
+"Resting: best from day {0} (tomorrow)":"A riposo: al meglio dal giorno {0} (domani)",
 "Resting: best from day {0} (in {1} days)":"A riposo: al meglio dal giorno {0} (tra {1} giorni)",
 "In its best window":"Nel suo momento migliore",
 "Still fine; flavours fading":"Ancora buono; i sapori si affievoliscono",
@@ -5706,5 +5707,6 @@ D:{
 "espresso dialled in at {0}":"espresso regolato alle {0}",
 "espresso dialled in at {0} by {1}":"espresso regolato alle {0} da {1}",
 "Traditional, with {0} group heads":"Tradizionale, con {0} gruppi",
+"Not saved: this device has no space left. Free up some space and try again.":"Non salvato: su questo dispositivo non c'è più spazio. Libera un po' di spazio e riprova.",
 "Processing agreement":"Accordo sul trattamento dei dati"
 }});
