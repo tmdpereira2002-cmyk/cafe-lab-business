@@ -110,7 +110,10 @@
 
  // ---------- after opening
  // a page that fills up a moment later is too short to scroll at once: try again for 3 seconds, unless a finger gets there first
- async function settle(y){for(let i=0;i<15&&!tapped&&!down&&Math.abs(scrollY-y)>4;i++){await wait(200);if(!tapped&&!down)scrollTo({top:y,behavior:"instant"})}}
+ // the same place as before the update, held for 3 s: Safari sometimes jumps back to the top a moment later. Any touch, scroll or key ends it
+ async function settle(y){let own=false;const stop=()=>{own=true},kinds=["pointerdown","touchstart","wheel","keydown"];for(const k of kinds)addEventListener(k,stop,{capture:true,passive:true});
+  for(let i=0;i<15&&!own&&!tapped&&!down;i++){await wait(200);if(!own&&!tapped&&!down&&Math.abs(scrollY-y)>4)scrollTo({top:y,behavior:"instant"})}
+  for(const k of kinds)removeEventListener(k,stop,{capture:true})}
  addEventListener("load",()=>setTimeout(async()=>{
   if(ready()){store.del("startAgain");let k=store.get(KEEP);store.del(KEEP);if(k)try{k=JSON.parse(k);hook("restore",k);settle(+k.y||0)}catch(e){}decide();return}
   // it didn't start: look for a new version and open again, once. After that the rescue screen offers a way out.
