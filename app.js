@@ -1589,8 +1589,10 @@ const docGet=(d,key)=>{if(!d)return undefined;const p=key.split(SEP);return p[0]
 function stamp(local,ref){const now=Date.now(),b=ref===undefined?SYNC.base:ref;new Set([...docKeys(local),...docKeys(b)]).forEach(k=>{if(JSON.stringify(docGet(local,k))!==JSON.stringify(docGet(b,k)))SYNC.ts[k]=now});
  if(b)Object.keys(b.cafes||{}).forEach(id=>{if(!local.cafes[id])SYNC.ts["del"+SEP+id]=now});Object.keys(local.cafes).forEach(id=>{if(!b||!(b.cafes||{})[id])SYNC.ts["new"+SEP+id]=now})}
 const pk=v=>String(v||"").replace(/W(\d)$/,"W0$1");
+// a day or week that hasn't started yet comes from a phone with a wrong clock (or a made-up work log): it must never replace today's ticks
+const ahead=(v,now=Date.now()+432e5)=>String(v)>(WEEK_RX.test(v)?pk(isoWeek(new Date(now))):dayKey(now));
 const atOf=v=>v&&typeof v==="object"?(v.at||0):(v?1:0);
-function mTicks(a,b){const da=pk(a.day||a.week),db=pk(b.day||b.week);if(da!==db)return da>db?a:b;const o={...b};Object.keys(a).forEach(k=>{if(k==="day"||k==="week")return;if(!(k in o)||atOf(a[k])>=atOf(o[k]))o[k]=a[k]});return o}
+function mTicks(a,b){const da=pk(a.day||a.week),db=pk(b.day||b.week);if(da!==db)return ahead(da)!==ahead(db)?(ahead(da)?b:a):da>db?a:b;const o={...b};Object.keys(a).forEach(k=>{if(k==="day"||k==="week")return;if(!(k in o)||atOf(a[k])>=atOf(o[k]))o[k]=a[k]});return o}
 function mOr(a,b){const o=JSON.parse(JSON.stringify(b||{}));Object.entries(a||{}).forEach(([n,m])=>{o[n]=o[n]||{};Object.entries(m||{}).forEach(([k,v])=>{if(v)o[n][k]=v})});return o}
 function mUnion(a,b){const o=JSON.parse(JSON.stringify(b||{}));Object.entries(a||{}).forEach(([n,l])=>{o[n]=[...new Set([...(o[n]||[]),...(l||[])])]});return o}
 // entries are keyed by login and time, so a login can never replace another login's entry by reusing its time
@@ -1658,10 +1660,10 @@ let WORKS=[],OWN=(()=>{try{return JSON.parse(localStorage.getItem("clbOwn:"+ACCO
 const keepOwn=()=>{try{localStorage.setItem("clbOwn:"+ACCOUNT.uid,JSON.stringify(OWN))}catch(e){}};
 const wStr=(v,n)=>typeof v==="string"?v.slice(0,n):"",wNum=v=>typeof v==="number"&&isFinite(v)?v:undefined;
 const DAY_RX=/^\d{4}-\d{2}-\d{2}$/,WEEK_RX=/^\d{4}-W\d{1,2}$/,HHMM_RX=/^\d{2}:\d{2}$/,ID_RX=/^[\w-]{1,40}$/;
-function cleanShot(e){if(!e||typeof e!=="object")return null;const at=wStr(e.at,30);if(!at||isNaN(Date.parse(at)))return null;const o={};
- ["dose","yield","time","taste","tamper"].forEach(k=>{const v=wNum(e[k]);if(v!==undefined)o[k]=v});o.grind=wStr(e.grind,20);o.mode="daily";o.at=at;o.day=DAY_RX.test(e.day)?e.day:at.slice(0,10);o.ok=e.ok===true;if(ID_RX.test(e.c))o.c=e.c;return o}
-function cleanTicks(s,kn,rx){if(!s||typeof s!=="object"||!rx.test(s[kn]))return null;const o={[kn]:s[kn]};
- Object.entries(s.t&&typeof s.t==="object"?s.t:{}).slice(0,300).forEach(([id,v])=>{if(!ID_RX.test(id)||id===kn||!v||typeof v!=="object")return;const at=wNum(v.at);if(!at)return;o[id]=v.off?{off:true,at}:{t:HHMM_RX.test(v.t)?v.t:"",at}});return o}
+function cleanShot(e){if(!e||typeof e!=="object")return null;const at=wStr(e.at,30);if(!at||isNaN(Date.parse(at))||Date.parse(at)>Date.now()+2*864e5)return null;const o={};
+ ["dose","yield","time","taste","tamper"].forEach(k=>{const v=wNum(e[k]);if(v!==undefined)o[k]=v});o.grind=wStr(e.grind,20);o.mode="daily";o.at=at;o.day=DAY_RX.test(e.day)&&!ahead(e.day,Date.now()+2*864e5)?e.day:at.slice(0,10);o.ok=e.ok===true;if(ID_RX.test(e.c))o.c=e.c;return o}
+function cleanTicks(s,kn,rx){if(!s||typeof s!=="object"||!rx.test(s[kn])||ahead(pk(s[kn])))return null;const o={[kn]:s[kn]},late=Date.now()+432e5;
+ Object.entries(s.t&&typeof s.t==="object"?s.t:{}).slice(0,300).forEach(([id,v])=>{if(!ID_RX.test(id)||id===kn||!v||typeof v!=="object")return;const at=wNum(v.at);if(!at||at>late)return;o[id]=v.off?{off:true,at}:{t:HHMM_RX.test(v.t)?v.t:"",at}});return o}
 // lay work logs over a café document d ({g, cafes}); names: login -> name from the staff list
 function overlayWork(d,works,names){works.forEach(w=>{const name=names[w.uid];if(!name)return;let x=w.data;
   if(typeof x==="string"){try{x=JSON.parse(x)}catch(e){return}}else x=JSON.parse(JSON.stringify(x||null));dropBadKeys(x);if(!isO(x)||!isO(x.cafes))return;
