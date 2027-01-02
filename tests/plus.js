@@ -44,9 +44,14 @@ function stub(uid) {
     const p = await open(''); await p.click('#lgLook'); await p.waitForSelector('.today');
     const wide = await p.evaluate(() => { const N = 'a'.repeat(200), o = []; S.cafe = N; S.staff = [N, 'Ana']; S.me = N; S.signoff = { [N]: {} }; S.menu[0].name = N; S.beans[0].name = N; S.routines[0].items[0].t = N; for (const role of ['boss', 'trainee']) for (const [s] of MENUS[role]) { S.role = role; S.section = s; go(); if (document.documentElement.scrollWidth > innerWidth) o.push([role, s, document.documentElement.scrollWidth]); } return o; });
     ok(!wide.length, 'a very long name never makes a screen too wide', wide);
+    ok(await p.evaluate(() => !/NaN|Infinity/.test(cupSVG({ cup: 'mug', layers: [['milk', 1 / 0], ['esp', .3]] })) && isNaN(num('1e9999')) && num('18,5') === 18.5), 'an impossible number never breaks the picture of a drink');
+    ok(await p.evaluate(() => { openDlg('', '<h2>' + 'a'.repeat(200) + '</h2>'); const d = document.querySelector('dialog[open]'), good = d.scrollWidth <= d.clientWidth; d.close(); return good; }), 'a very long name fits in a window');
     ok(await p.evaluate(async () => { const set = Storage.prototype.setItem; DEMO = false; Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; localOnlySave(); await new Promise(r => setTimeout(r, 50)); Storage.prototype.setItem = set; DEMO = true; return /no space left/.test(document.querySelector('.toastA')?.textContent); }), 'a phone without space says that nothing was saved');
     await p.context().close();
     const q = await open(''); await q.click('[data-lglang="it"]'); await q.click('#lgLook'); await q.waitForFunction(() => S.lang === 'it' && /Oggi/.test(document.querySelector('#bnav').innerText)); ok(true, 'opening the example while a language is still loading shows it in that language'); await q.context().close();
+  }
+  { // the language picked before signing in is still there after closing the app
+    const q = await open(''); await q.click('[data-lglang="pt"]'); await q.waitForFunction(() => S.lang === 'pt'); await q.reload(); await q.waitForFunction(() => window.__clbOK); ok(await q.evaluate(() => S.lang) === 'pt', 'a language picked on the sign-in screen is kept after reopening'); await q.click('#lgLook'); await q.evaluate(() => useLang('en', go)); await q.evaluate(() => { leaveDemo('up'); }); await q.waitForFunction(() => window.__clbOK && !DEMO && document.querySelector('[data-lglang]')); await q.click('[data-lglang="nl"]'); await q.reload(); await q.waitForFunction(() => window.__clbOK); ok(await q.evaluate(() => S.lang) === 'nl', 'also after the example café was opened'); await q.context().close();
   }
   /* the phone's back button */
   {

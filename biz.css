@@ -144,3 +144,4 @@ button.weekRow{border-radius:0;display:flex;gap:10px;width:100%;text-align:left;
 figure.eqFig{text-align:center}
 #view select{max-width:100%;min-width:0}#view .row>label,#view .row>select{min-width:0;max-width:100%}
 #view select{overflow:hidden;text-overflow:ellipsis}
+#dlg :is(h2,h3,h4,p,b,div,span,small,li,td,label,button){overflow-wrap:break-word}

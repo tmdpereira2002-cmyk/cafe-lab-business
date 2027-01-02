@@ -12,7 +12,7 @@ const safeUrl=u=>{try{const x=new URL(String(u??""),location.href);return x.prot
 const fmt=(n,d=1)=>isFinite(n)?(+n).toFixed(d).replace(".",S.lang==="en"?".":","):"–";
 const LOC=()=>S.lang==="nl"?"nl-NL":S.lang==="pt"?"pt-PT":XL.loc(S.lang)||"en-GB";
 const eur=n=>{if(!isFinite(n))return "–";if(n<0&&Math.round(n*100)<0)return "−"+eur(-n);n=Math.abs(n);try{return "€"+(+n).toLocaleString(LOC(),{minimumFractionDigits:2,maximumFractionDigits:2})}catch(e){return "€"+fmt(n,2)}};
-const num=v=>parseFloat(String(v??"").replace(",","."));
+const num=v=>{const n=parseFloat(String(v??"").replace(",","."));return isFinite(n)?n:NaN}; // "1e9999" is no number either
 // a number in a field, with the comma or the point of the chosen language (a date or a word stays as it is)
 const inN=v=>String(v??"").replace(/^(-?\d+)[.,](\d+)$/,S.lang==="en"?"$1.$2":"$1,$2");
 
@@ -98,7 +98,7 @@ function fixState(st){dropBadKeys(st);
 const KEY=(()=>{try{const u=localStorage.getItem("clbActive");return u?"cafeWork:"+u:"cafeWork:guest"}catch(e){return "cafeWork:guest"}})();
 const DEF={role:"boss",section:null,machine:"lm-linea-pb",grinder:"mk-e65s",cafe:"",staff:[],signoff:{},menu:null,clean:{},costs:{},plan:{},lang:null};
 let S;try{S=fixState(Object.assign({},DEF,cObj(JSON.parse(localStorage.getItem(KEY)||"{}"))))}catch(e){S={...DEF}}
-if(!S.lang)S.lang=XL.device();
+{let l="";try{l=localStorage.getItem("clbLang")||""}catch(e){}if(!XL.known(l))l="";if(!S.lang||l&&KEY==="cafeWork:guest")S.lang=l||XL.device()} // clbLang: the last language picked on this device, also before signing in
 let save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){notKept()}};
 // the phone refused to store it (usually: no space left): say so, at most once a minute
 let keptAt=0;function notKept(){if(Date.now()-keptAt<6e4)return;keptAt=Date.now();setTimeout(()=>toast(T3("Not saved: this device has no space left. Free up some space and try again.","Niet bewaard: dit apparaat heeft geen ruimte meer. Maak wat ruimte vrij en probeer het opnieuw.","Não ficou guardado: este aparelho não tem espaço livre. Liberta algum espaço e tenta de novo.")),0)}
@@ -416,7 +416,7 @@ const CUPS={
 const CUPN={demi:B("Espresso cup","Espressokopje"),small:B("Small cup (150 ml)","Klein kopje (150 ml)"),cup:B("Cappuccino cup","Cappuccinokop"),mug:B("Mug","Mok"),glass:B("Small glass","Klein glas"),tall:B("Tall glass","Hoog glas"),togo:B("Takeaway cup","Meeneembeker")};
 // the soft pictures shared with the Café Lab home app (art.js); a drink made here is drawn from its own layers
 const groupsT=m=>`${esc(m.groups)} ${String(m.groups).trim()==="1"?T3("group","groep","grupo"):T("groups","groepen")}`;
-function cupSVG(d){const cup=hasOwn(CUPS,d.cup)?d.cup:"cup";let l=(d.layers||[]).filter(l=>l[1]>0&&hasOwn(COL,l[0]));if(!l.some(x=>x[0]!=="ice"))l=[...l,["milk",1]];const sum=l.reduce((a,x)=>a+ +x[1],0);return CLART.drink({cup,L:l.map(x=>[0,x[1]/sum,x[0]]),n:""})}
+function cupSVG(d){const cup=hasOwn(CUPS,d.cup)?d.cup:"cup";let l=(d.layers||[]).filter(l=>l[1]>0&&isFinite(l[1])&&hasOwn(COL,l[0]));if(!l.some(x=>x[0]!=="ice"))l=[...l,["milk",1]];const sum=l.reduce((a,x)=>a+ +x[1],0);return CLART.drink({cup,L:l.map(x=>[0,x[1]/sum,x[0]]),n:""})}
 
 // Templates: d = drink. dose = coffee g, yield = espresso g, milk ml, powder g (matcha/chai/cocoa), extra € (syrup etc.)
 const D=(key,o)=>Object.assign({key,cup:"cup",iced:false,dose:0,yield:0,time:"",milk:0,powder:0,powderPrice:0,extra:0,price:0,size:"",layers:[],amt:[],steps:[]},o);
@@ -505,7 +505,7 @@ function viewFailed(e){try{console.error(e)}catch(x){}const v=$("#view");if(!v)r
  $("#vfHome").onclick=()=>{S.section=null;go()};const er=$("#vfErase");er.onclick=()=>twice(er,()=>eraseDevice())}
 const toPage=()=>go(); // for places where "go" means a button
 // Italian (and later languages) is one extra file: fetch it first, then switch
-function useLang(l,then){if(!XL.known(l))return;const set=()=>{demoLang(l);S.lang=l;then()};if(!XL.list[l]||XL.on(l))return set();
+function useLang(l,then){if(!XL.known(l))return;const set=()=>{demoLang(l);S.lang=l;try{localStorage.setItem("clbLang",l)}catch(e){}then()};if(!XL.list[l]||XL.on(l))return set();
  XL.load(l).then(set,()=>toast(T3("That language isn't on this device yet. Connect to the internet and try again.","Die taal staat nog niet op dit apparaat. Maak verbinding met internet en probeer het opnieuw.","Essa língua ainda não está neste aparelho. Liga-te à internet e tenta de novo.")))}
 document.addEventListener("click",e=>{
   if(e.target.closest("#langBtn")){const m=$("#langMenu");m.hidden=!m.hidden;$("#langBtn").setAttribute("aria-expanded",String(!m.hidden));return}
