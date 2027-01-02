@@ -54,6 +54,9 @@ jobs:
             run: |
               npm run test:chaos
               npm run test:lang
+              npm run test:look
+              npm run test:press
+              npm run test:advice
           - name: Injection, offline, work logs
             browser: chromium
             run: |

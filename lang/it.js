@@ -5009,6 +5009,7 @@ D:{
 "extraction yield":"resa di estrazione",
 "Enter the roast date.":"Inserisci la data di tostatura.",
 "This roast date is in the future. Check the date.":"Questa data di tostatura è nel futuro. Controlla la data.",
+"Resting: best from day {0} (tomorrow)":"A riposo: al meglio dal giorno {0} (domani)",
 "Resting: best from day {0} (in {1} days)":"A riposo: al meglio dal giorno {0} (tra {1} giorni)",
 "In its best window":"Nel suo momento migliore",
 "Still fine; flavours fading":"Ancora buono; i sapori si affievoliscono",

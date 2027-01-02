@@ -49,7 +49,7 @@ function stub(uid) {
     ok(await p.evaluate(() => { S.role = 'boss'; S.section = 'today'; go(); return JSON.stringify(localStorage); }) === before, 'nothing of the example is saved');
     ok(await p.evaluate(() => { document.querySelector('#roleTrainee').click(); return S.role === 'trainee' && !!document.querySelector('#roleBoss'); }), 'the barista view opens, with a way back');
     await p.click('#roleBoss'); ok(await p.evaluate(() => S.role === 'boss'), 'and back to the manager');
-    await p.click('#demoUp'); await p.waitForSelector('#loginGate'); ok(await p.evaluate(() => !!document.querySelector('#lgPass2')), 'create my café goes to the sign-up form');
+    await p.click('#langBtn'); await p.click('#langMenu [data-lang="nl"]'); await p.click('#demoUp'); await p.waitForSelector('#loginGate'); ok(await p.evaluate(() => S.lang === 'nl'), 'a language picked in the example stays'); ok(await p.evaluate(() => !!document.querySelector('#lgPass2')), 'create my café goes to the sign-up form');
     await p.context().close();
   }
 
@@ -160,6 +160,19 @@ function stub(uid) {
     await show(t, 'dial'); const c = await t.evaluate(() => [...document.querySelectorAll('.dial2>div')].map(e => e.getBoundingClientRect()).map(r => [r.left, r.top]));
     ok(c[1][0] > c[0][0] + 300 && Math.abs(c[0][1] - c[1][1]) < 4, 'tablet: the form left, today\'s shots right', c);
     await t.context().close();
+  }
+  /* small things found by pressing everything (2 January 2027) */
+  {
+    const p = await open(''); await p.click('#lgLook'); await p.waitForSelector('.today');
+    ok(await p.evaluate(() => { const was = window.__clbOK; window.__clbOK = false; try { lockTouch(); return lockDue() === false; } catch (e) { return false; } finally { window.__clbOK = was; } }), 'a tap before the app has started does no harm');
+    await p.evaluate(() => { S.lang = 'en'; }); await show(p, 'routine'); await p.click('#addSec'); ok(await p.evaluate(() => document.activeElement.id) === 'newSec', '"Add list" without a name puts you in the field');
+    ok(await p.evaluate(() => eur(-3) === '−€3.00' && eur(-0.001) === '€0.00' && eur(3) === '€3.00'), 'a loss is written as −€3.00');
+    await show(p, 'tools');
+    ok(await p.evaluate(() => { S.lang = 'nl'; const a = CALCS.batch({ litres: 1.5, ratio: 16.7, cup: 250 }); S.lang = 'en'; return /1,5 L/.test(a) && /1:16,7/.test(a); }), 'the batch calculator writes numbers the Dutch way');
+    ok(await p.evaluate(() => /2 × 1000 ml/.test(CALCS.milk({ cups: 8, size: 180, foam: 20 }))), 'more milk than one jug holds: two jugs');
+    ok(await p.evaluate(() => ['Caffè senza caffeina', 'Decaf', 'Cafeïnevrij'].every(isDecaf) && !['Senza zucchero', 'House blend'].some(isDecaf)), 'decaf is recognised by its name, in every language');
+    await show(p, 'dial'); const g = await p.evaluate(() => { const l = [...document.querySelectorAll('#view label.field')].find(l => l.querySelector('[data-gstep]')), i = l.querySelector('input'); i.value = '10'; l.querySelector('span').click(); return [i.value, l.control === i]; }); ok(g[0] === '10' && g[1], 'tapping the words "Grinder setting" never changes the setting', g);
+    await p.context().close();
   }
   ok(!errors.length, 'no script errors', [...new Set(errors)]);
   await browser.close(); srv.close(); console.log(failures ? failures + ' failed' : 'all good'); process.exit(failures ? 1 : 0);
