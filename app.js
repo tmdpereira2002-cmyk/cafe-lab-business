@@ -97,7 +97,7 @@ function fixState(st){dropBadKeys(st);
  return st}
 const KEY=(()=>{try{const u=localStorage.getItem("clbActive");return u?"cafeWork:"+u:"cafeWork:guest"}catch(e){return "cafeWork:guest"}})();
 const DEF={role:"boss",section:null,machine:"lm-linea-pb",grinder:"mk-e65s",cafe:"",staff:[],signoff:{},menu:null,clean:{},costs:{},plan:{},lang:null};
-let S;try{S=fixState(Object.assign({},DEF,cObj(JSON.parse(localStorage.getItem(KEY)||"{}"))))}catch(e){S={...DEF}}
+let loadBad=false,S;try{S=fixState(Object.assign({},DEF,cObj(JSON.parse(localStorage.getItem(KEY)||"{}"))))}catch(e){loadBad=true;try{console.error(e)}catch(x){}S=JSON.parse(JSON.stringify(DEF))}
 {let l="";try{l=localStorage.getItem("clbLang")||""}catch(e){}if(!XL.known(l))l="";if(!S.lang||l&&KEY==="cafeWork:guest")S.lang=l||XL.device()} // clbLang: the last language picked on this device, also before signing in
 let save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){notKept()}};
 // the phone refused to store it (usually: no space left): say so, at most once a minute
@@ -603,7 +603,8 @@ function nextLesson(){const me=S.me&&S.staff.includes(S.me)?S.me:"";if(!me)retur
 const byStage=(keys,fn)=>STAGES.map(g=>{const ks=g.ks.filter(k=>keys.includes(k));return ks.length?`<h4 class="stageH">${L(g.name)}</h4>`+ks.map(fn).join(""):""}).join("");
 // ---------- Dial-in: log every check shot; on target = ready for service ----------
 const TASTE5=[[-2,B3("Very sour","Heel zuur","Muito ácido")],[-1,B3("Sour","Zuur","Ácido")],[0,B3("Balanced","In balans","Equilibrado")],[1,B3("Bitter","Bitter","Amargo")],[2,B3("Very bitter","Heel bitter","Muito amargo")]];
-const dayKey=d=>{const x=d?new Date(d):new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
+// a function, not a const: reading the saved café (line 100) needs it before this line has run
+function dayKey(d){const x=d?new Date(d):new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")}
 const hhmm=d=>{const x=new Date(d);return String(x.getHours()).padStart(2,"0")+":"+String(x.getMinutes()).padStart(2,"0")};
 function dialTarget(){const t=(S.dial&&S.dial.target)||{};if(t.dose)return t;const d=S.menu.find(x=>x.key==="doubleespresso")||S.menu.find(x=>x.key==="espresso"&&x.dose>=14)||{};const m=String(d.time||"").match(/(\d+)\D+(\d+)/);
  return {dose:d.dose||18,yield:d.yield||36,lo:m?Math.min(+m[1],25):25,hi:m?Math.max(+m[2],32):32}}
@@ -1847,6 +1848,8 @@ function wireGear(){const v=id=>($("#"+id)||{}).value||"",checked=n=>[...documen
 }
 
 Object.keys(VIEWS).forEach(k=>{const f=VIEWS[k];VIEWS[k]=(...a)=>{try{const r=f(...a);lockMe();return r}catch(e){viewFailed(e)}}});
+// the copy on this phone could not be read: go on with the last copy from the account, so empty defaults never replace the real café
+if(loadBad&&ACCOUNT.uid&&SYNC.base)try{applyDoc(SYNC.base)}catch(e){try{console.error(e)}catch(x){}}
 go();
 if(!ACCOUNT.uid)showLogin();else cloudCheck();
 window.__clbOK=true; // app-extras.js shows a rescue screen when the app didn't get this far

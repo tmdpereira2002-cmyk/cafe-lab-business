@@ -53,6 +53,23 @@ function stub(uid) {
   { // the language picked before signing in is still there after closing the app
     const q = await open(''); await q.click('[data-lglang="pt"]'); await q.waitForFunction(() => S.lang === 'pt'); await q.reload(); await q.waitForFunction(() => window.__clbOK); ok(await q.evaluate(() => S.lang) === 'pt', 'a language picked on the sign-in screen is kept after reopening'); await q.click('#lgLook'); await q.evaluate(() => useLang('en', go)); await q.evaluate(() => { leaveDemo('up'); }); await q.waitForFunction(() => window.__clbOK && !DEMO && document.querySelector('[data-lglang]')); await q.click('[data-lglang="nl"]'); await q.reload(); await q.waitForFunction(() => window.__clbOK); ok(await q.evaluate(() => S.lang) === 'nl', 'also after the example café was opened'); await q.context().close();
   }
+  /* a café that was saved opens again as it was: ticks, team, menu, language (until azul77 one cleaning tick made the app start empty) */
+  for (const kind of ['tick', 'damaged']) {
+    const p = await open('ownerUid');
+    const was = await p.evaluate(kind => {
+      const t = Date.now(); S.lang = 'nl'; S.staff = ['Ana', 'Bo']; S.cafe = 'Mijn café'; S.menu = S.menu.slice(0, 3); S.menu[0].name = 'Huisdrank';
+      S.hyg = { log: [[t - 5e6, 'cabc', 'ownerUid', 1], [t - 4e6, 'habc', 'ownerUid', 1], [t - 3e6, 'wabc', 'ownerUid', 1], [t - 2e6, 'tfridge', 'ownerUid', 4.5]], names: { cabc: { en: 'Flush', nl: 'Spoel' } } };
+      S.dial.log = [{ at: new Date(t - 6e6).toISOString(), day: dayKey(t - 6e6), dose: 18, yield: 36, time: 28, grind: '5', by: 'Ana', c: 'b1' }]; save();
+      SYNC.base = snapDoc(); SYNC.ts = {}; keepSync(); window.addEventListener('pagehide', () => { if (kind === 'damaged') localStorage.setItem(KEY, localStorage.getItem(KEY).slice(0, -40)); });
+      return JSON.stringify([S.staff, S.cafe, S.menu, S.hyg, S.dial.log]);
+    }, kind);
+    await p.reload(); await p.waitForFunction(() => window.__clbOK);
+    const now = await p.evaluate(() => [S.lang, JSON.stringify([S.staff, S.cafe, S.menu, S.hyg, S.dial.log])]);
+    ok(now[1] === was && (kind === 'damaged' || now[0] === 'nl'), kind === 'tick' ? 'a café with ticked tasks opens again exactly as it was saved' : 'when the copy on the phone is damaged, the last copy from the account is used', now);
+    const sent = await p.evaluate(() => { const d = snapDoc(); stamp(d); const other = JSON.parse(JSON.stringify(SYNC.base)), m = mergeDocs(d, SYNC.ts, other, {}).doc.cafes.c1; return [m.staff.join(), m.cafe, m.menu.length]; });
+    ok(JSON.stringify(sent) === '["Ana,Bo","Mijn café",3]', 'and the account keeps the real café', sent);
+    await p.context().close();
+  }
   /* the phone's back button */
   {
     const p = await open(''); await p.click('#lgLook'); await p.waitForSelector('.today'); const at = () => p.evaluate(() => S.role + ':' + S.section), back = async () => { await p.evaluate(() => history.back()); await p.waitForTimeout(120); return at(); }, to = s => p.evaluate(s => { S.section = s; go(); }, s), first = await at();
