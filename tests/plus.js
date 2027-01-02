@@ -49,7 +49,7 @@ function stub(uid) {
     ok(await p.evaluate(() => { S.role = 'boss'; S.section = 'today'; go(); return JSON.stringify(localStorage); }) === before, 'nothing of the example is saved');
     ok(await p.evaluate(() => { document.querySelector('#roleTrainee').click(); return S.role === 'trainee' && !!document.querySelector('#roleBoss'); }), 'the barista view opens, with a way back');
     await p.click('#roleBoss'); ok(await p.evaluate(() => S.role === 'boss'), 'and back to the manager');
-    await p.click('#langBtn'); await p.click('#langMenu [data-lang="nl"]'); await p.click('#demoUp'); await p.waitForSelector('#loginGate'); ok(await p.evaluate(() => S.lang === 'nl'), 'a language picked in the example stays'); ok(await p.evaluate(() => !!document.querySelector('#lgPass2')), 'create my café goes to the sign-up form');
+    await p.click('#langBtn'); await p.click('#langMenu [data-lang="nl"]'); ok(await p.evaluate(() => S.cafe === 'Voorbeeldcafé' && !/Example café|House (decaf|blend)/.test(JSON.stringify(S))), 'another language in the example changes its made-up names too'); ok(await p.evaluate(() => { S.section = 'cost'; go(); return [...document.querySelectorAll('#cost input')].every(i => !i.value.includes('.')) && [...document.querySelectorAll('#cost input')].some(i => i.value.includes(',')); }), 'number fields use the decimal comma'); await p.click('#demoUp'); await p.waitForSelector('#loginGate'); ok(await p.evaluate(() => S.lang === 'nl'), 'a language picked in the example stays'); ok(await p.evaluate(() => !!document.querySelector('#lgPass2')), 'create my café goes to the sign-up form');
     await p.context().close();
   }
 

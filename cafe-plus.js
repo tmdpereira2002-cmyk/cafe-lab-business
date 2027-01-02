@@ -248,6 +248,10 @@ function demoCafe(){const now=new Date(),at=(d,h,m)=>new Date(now.getFullYear(),
   dial:{log,full:[],history:[],lastGrind:"4.4",sps:2,every:7,target:{dose:18,yield:36,lo:25,hi:32},house:{grind:"4.4",dose:18,yield:36,lo:25,hi:32,temp:93,pre:3,beans:T3("House blend","Huisblend","Lote da casa"),at:at(3,7,20).toISOString(),by:T3("manager","manager","gerente")}}}}
 function startDemo(){DEMO=true;const lang=S.lang,g=document.getElementById("loginGate");if(g)g.remove();document.body.classList.remove("gated");
  S=fixState({...JSON.parse(JSON.stringify(DEF)),menu:DEFAULT_MENU.map(fromTpl),menuVer:2,...demoCafe()});S.lang=lang;S.role="boss";S.section=null;S.cur="c1";S.cafes={};ensureCafeDefaults();stashCafe();go()}
+// another language inside the example: its made-up names change along, what somebody typed there stays
+function demoLang(to){if(!DEMO||to===S.lang)return;const was=S.lang,make=l=>{S.lang=l;return demoCafe()},swap={},a=make(was),b=make(to);S.lang=was;
+ (function pair(x,y){if(typeof x==="string"){if(typeof y==="string"&&x!==y)swap[x]=y}else if(x&&y&&typeof x==="object")Object.keys(x).forEach(k=>pair(x[k],y[k]))})(a,b);
+ (function walk(o,d){if(!o||typeof o!=="object"||d>9)return;Object.keys(o).forEach(k=>{if(typeof o[k]==="string"){if(own(swap,o[k]))o[k]=swap[o[k]]}else walk(o[k],d+1)})})(S,0)}
 // nothing from the example is kept, only the language somebody picked in it
 function leaveDemo(mode){try{sessionStorage.setItem("clbMode",mode);const o=JSON.parse(localStorage.getItem(KEY)||"{}");localStorage.setItem(KEY,JSON.stringify({...(o&&typeof o==="object"?o:{}),lang:S.lang}))}catch(e){}location.reload()}
 // one quiet bar under the header: the example café, or the manager looking at the barista view
