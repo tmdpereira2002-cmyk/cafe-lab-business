@@ -6,6 +6,7 @@ if(window.top!==window.self){const k=()=>{document.body.textContent="";const a=d
    exactly where the inline script used to be, so globals and execution order are unchanged. */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shortN=n=>{const a=[...String(n??"")];return a.length>34?a.slice(0,33).join("")+"…":a.join("")}; // in a drop-down list: Safari never breaks or shrinks a long name there
 // Links built from data must go through safeUrl: only https: URLs, anything else becomes "".
 const safeUrl=u=>{try{const x=new URL(String(u??""),location.href);return x.protocol==="https:"?x.href:""}catch(e){return ""}};
 const fmt=(n,d=1)=>isFinite(n)?(+n).toFixed(d).replace(".",S.lang==="en"?".":","):"–";
@@ -744,7 +745,7 @@ VIEWS.dial=()=>{S.dial=S.dial||{log:[]};const full=S.role==="boss"&&S.dialMode==
  <div class="dialStat ${okS?"ok":"warnT"}" style="margin-top:0">${okS?`✓ ${T3("Ready for service","Klaar voor service","Pronto para o serviço")} · ${hhmm(okS.at)}${okS.by?" · "+esc(okS.by):""}`:`⏳ ${T3("Not dialled in yet today","Vandaag nog niet ingesteld","Ainda não afinado hoje")}`}</div>
  <p class="hint">${b?T3("Target","Doel","Objetivo"):T3("House target","Huisdoel","Objetivo da casa")}: <b>${targetLine(b,tg)}</b>${batch?"":" · "+esc(m.brand+" "+m.name)} · ${esc(g.brand+" "+g.name)}</p>${b?"":(()=>{const cf=S.coffee||{},hc=coffeeById(cf.house),dc=coffeeById(cf.decaf);return hc||dc?`<p class="hint" style="margin:4px 0 0">${hc?`☕ ${esc(hc.full)}`:""}${hc&&dc?"<br>":""}${dc?`🌙 ${T3("Decaf","Cafeïnevrij","Descafeinado")}: <b>${esc(dc.full)}</b>`:""}</p>`:""})()}${b?b.kind==="decaf"?decafNote():"":h&&isDecaf(h.beans)||coffeeById((S.coffee||{}).decaf)?decafNote():servesDecaf()?decafLink():""}
  <div class="grid">
-  ${boss?"":`<label class="field"><span>${T3("Barista","Barista","Barista")}</span><select id="dWho"><option value="">${T("— choose your name —","— kies je naam —")}</option>${S.staff.map(n=>`<option${n===me?" selected":""}>${esc(n)}</option>`).join("")}</select></label>`}
+  ${boss?"":`<label class="field"><span>${T3("Barista","Barista","Barista")}</span><select id="dWho"><option value="">${T("— choose your name —","— kies je naam —")}</option>${S.staff.map(n=>`<option value="${esc(n)}"${n===me?" selected":""}>${esc(shortN(n))}</option>`).join("")}</select></label>`}
   ${grindField("dGrind",last?last.grind:b?"":(S.dial.lastGrind||""),T3("e.g. 4.5","bijv. 4,5","p. ex. 4,5"))}
   ${hasTamp()&&!batch?`<label class="field"><span>${L(tampOf().name)} (kg)</span><input id="dTamp" class="num" inputmode="decimal" value="${fmt(tk||(h&&h.tamper)||(S.tamper||{}).kg||20,0)}"></label>`:""}
   <label class="field"><span>${batch?T3("Coffee (g)","Koffie (g)","Café (g)"):T3("Dose in (g)","Dosis (g)","Dose (g)")}</span><input id="dDose" class="num" inputmode="decimal" value="${fmt(tg.dose,batch?0:1)}"></label>
@@ -838,7 +839,7 @@ VIEWS.staff=()=>{
 VIEWS.path=()=>{
  const me=S.me&&S.staff.includes(S.me)?S.me:"";
  V(`<div class="panel"><h2>${T("My training","Mijn training")}</h2><p class="hint">${T("Pick your name (your manager adds you). For each skill: read the short lesson, pass the test, then show your manager. They sign it off after watching you do it.","Kies je naam (je manager voegt je toe). Per vaardigheid: lees de korte uitleg, haal de test en laat het dan aan je manager zien. Die tekent af nadat die het je heeft zien doen.")}</p>
- <select id="me" aria-label="${T("— choose your name —","— kies je naam —")}"><option value="">${T("— choose your name —","— kies je naam —")}</option>${S.staff.map(n=>`<option${n===me?" selected":""}>${esc(n)}</option>`).join("")}</select>
+ <select id="me" aria-label="${T("— choose your name —","— kies je naam —")}"><option value="">${T("— choose your name —","— kies je naam —")}</option>${S.staff.map(n=>`<option value="${esc(n)}"${n===me?" selected":""}>${esc(shortN(n))}</option>`).join("")}</select>
  ${S.staff.length?"":`<p class="note">${T("No staff added yet. Ask your manager to add you on the Team page.","Nog geen personeel toegevoegd. Vraag je manager om je toe te voegen op de pagina Team.")}</p>`}</div>
  <div id="mySkills"></div>`);
  $("#me").onchange=e=>{S.me=e.target.value;save();VIEWS.path()};
@@ -1165,7 +1166,7 @@ VIEWS.routine=()=>{
  V(`<div class="rHead"><h2>${boss?T3("Cleaning & routines","Schoonmaak & routines","Limpeza e rotinas"):T3("Today's routines","Routines van vandaag","Rotinas de hoje")}</h2>
   <p class="hint" style="margin:0">${new Date().toLocaleDateString(LOC(),{weekday:"long",day:"numeric",month:"long"})} · <b>${done}/${all.length}</b> ${T3("done","gedaan","feitas")}</p><div class="bar"><i style="width:${all.length?done/all.length*100:0}%"></i></div>
   ${boss?`<p class="hint">${T3("Tap ✎ next to a task to change, move or delete it. Add tasks at the bottom of each list. Everything saves straight away.","Tik op ✎ naast een taak om hem te wijzigen, te verplaatsen of te verwijderen. Voeg taken toe onderaan elke lijst. Alles wordt meteen bewaard.","Toca em ✎ ao lado de uma tarefa para a mudar, mover ou apagar. Acrescenta tarefas no fim de cada lista. Tudo fica guardado logo.")}</p>`
-   :`<label class="field" style="margin-top:8px"><span>${T3("Who is ticking?","Wie vinkt af?","Quem está a marcar?")}</span><select id="rWho"><option value="">${T("— choose your name —","— kies je naam —")}</option>${S.staff.map(n=>`<option${n===me?" selected":""}>${esc(n)}</option>`).join("")}</select></label>`}</div>
+   :`<label class="field" style="margin-top:8px"><span>${T3("Who is ticking?","Wie vinkt af?","Quem está a marcar?")}</span><select id="rWho"><option value="">${T("— choose your name —","— kies je naam —")}</option>${S.staff.map(n=>`<option value="${esc(n)}"${n===me?" selected":""}>${esc(shortN(n))}</option>`).join("")}</select></label>`}</div>
   ${!boss&&!dialOk()?`<button type="button" class="tcardNext dialNow" data-godial="1"><small>☕ ${T3("Espresso not dialled in yet","Espresso nog niet ingesteld","Espresso ainda não afinado")}</small><b>${T3("Log a shot","Shot loggen","Registar extração")}</b><span>${T3("Dial in now","Nu instellen","Afinar agora")} →</span></button>`:""}
   ${nx!=null?`<button type="button" class="tcardNext" id="rNext"><small>${T3("Next in your training","Volgende in je training","A seguir na tua formação")}</small><b>${L(SKILLS[nx][0])}</b><span>${T3("Continue","Verder","Continuar")} →</span></button>`:""}
   ${fridgeCard(boss)}
