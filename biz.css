@@ -142,3 +142,4 @@ button.weekRow{border-radius:0;display:flex;gap:10px;width:100%;text-align:left;
 #view .kchip{max-width:100%;white-space:normal}
 #view .cafeRow>button{flex:none}@media (max-width:340px){#view .tcard span{font-size:12.5px;letter-spacing:-.02em}}
 figure.eqFig{text-align:center}
+#view select{max-width:100%;min-width:0}#view .row>label,#view .row>select{min-width:0;max-width:100%}
