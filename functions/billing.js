@@ -140,13 +140,17 @@ async function webhook(ctx, id) {
   const remember = { seen: [...seen, key].slice(-KEEP_IDS), updatedAt: ctx.now(), mode: p.mode === 'live' ? 'live' : 'test' };
   const now = ctx.now();
   const back = p.amountChargedBack && Number(p.amountChargedBack.value) > 0;
+  // Each payment gives its period exactly once, however often Mollie (or anyone who knows the id) calls: after a refund,
+  // a chargeback that is turned back, or when `seen` has forgotten it. A map, so two saves at once can't lose an entry.
+  const counted = own(b.credited, id) === true;
+  const refunded = p.amountRefunded && p.amount && Number(p.amountRefunded.value) >= Number(p.amount.value);
 
   if (p.sequenceType === 'first') {
     const md = p.metadata || {};
     const plan = own(PLANS, md.plan) ? md.plan : null, interval = own(INTERVALS, md.interval) ? md.interval : null;
     if (!plan || !interval) return { ignored: 'bad-metadata' };
     const pendingDone = b.pending && b.pending.paymentId === id ? { pending: null } : {};
-    if (p.status !== 'paid' || back) {
+    if (p.status !== 'paid' || back || (refunded && !counted)) {
       // a chargeback on the first payment also stops the subscription it started
       if (back && isId(b.subscriptionId, 'sub')) {
         const list = await ctx.m.listSubscriptions(p.customerId);
@@ -154,9 +158,13 @@ async function webhook(ctx, id) {
         const mine = subs.find(x => x && x.id === b.subscriptionId && x.metadata && x.metadata.firstPayment === id && x.status !== 'canceled');
         if (mine) { try { await ctx.m.cancelSubscription(p.customerId, mine.id); } catch (e) { if (e.code !== 'mollie-not-found') throw e; } }
       }
-      await ctx.store.set(cafe, { ...remember, ...pendingDone, ...(back ? { status: 'past_due' } : {}), lastResult: back ? 'charged_back' : p.status });
+      await ctx.store.set(cafe, { ...remember, ...pendingDone, ...(back ? { status: 'past_due' } : {}), lastResult: back ? 'charged_back' : refunded ? 'refunded' : p.status });
       return { status: p.status };
     }
+    if (counted) { await ctx.store.set(cafe, { ...remember, ...pendingDone, lastResult: refunded ? 'refunded' : 'paid' }); return { ignored: 'already-counted' }; }
+    // the café was deleted while the payment was on its way: start nothing (the owner refunds it in Mollie)
+    const home = await ctx.cafes.get(cafe);
+    if (!home || home.owner !== cafe) { await ctx.store.set(cafe, { ...remember, ...pendingDone, lastResult: 'cafe-gone' }); return { ignored: 'cafe-gone' }; }
     // paid: a new period starts now (or after what is already paid, when changing plan)
     const from = Math.max(now, typeof b.paidUntil === 'number' && statusOf(b) === 'active' ? b.paidUntil : 0);
     const paidUntil = addMonths(from, INTERVALS[interval].months);
@@ -179,15 +187,19 @@ async function webhook(ctx, id) {
       webhookUrl: ctx.webhookUrl,
       metadata: { cafe, plan, interval, firstPayment: id },
     }, 'sub-' + id);
-    await ctx.store.set(cafe, { ...remember, ...pendingDone, status: 'active', plan, interval, paidUntil, subscriptionId: sub.id, lastResult: 'paid', canceledAt: null });
+    await ctx.store.set(cafe, { ...remember, ...pendingDone, credited: { [id]: true }, status: 'active', plan, interval, paidUntil, subscriptionId: sub.id, lastResult: 'paid', canceledAt: null });
     return { status: 'active' };
   }
 
   if (p.sequenceType === 'recurring' && isId(p.subscriptionId, 'sub') && p.subscriptionId === b.subscriptionId) {
     const interval = own(INTERVALS, b.interval) ? b.interval : 'month';
+    if (p.status === 'paid' && !back && (counted || refunded)) {
+      await ctx.store.set(cafe, { ...remember, ...(counted && b.lastResult === 'charged_back' ? { status: b.canceledAt ? 'canceled' : 'active' } : {}), lastResult: refunded ? 'refunded' : 'paid' });
+      return { ignored: 'already-counted' };
+    }
     if (p.status === 'paid' && !back) {
       const base = Math.max(typeof b.paidUntil === 'number' ? b.paidUntil : now, now - 7 * 864e5);
-      await ctx.store.set(cafe, { ...remember, status: b.canceledAt ? 'canceled' : 'active', paidUntil: addMonths(base, INTERVALS[interval].months), lastResult: 'paid' });
+      await ctx.store.set(cafe, { ...remember, credited: { [id]: true }, status: b.canceledAt ? 'canceled' : 'active', paidUntil: addMonths(base, INTERVALS[interval].months), lastResult: 'paid' });
       return { status: 'active' };
     }
     if (back || p.status === 'failed' || p.status === 'expired' || p.status === 'canceled') {

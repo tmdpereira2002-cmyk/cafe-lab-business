@@ -323,7 +323,7 @@ window.CLB = {
     if (id === u.uid) {
       // a running subscription stops first, so a deleted café is never charged again (stops here if it can't)
       let b = null;
-      try { const s = await getDoc(doc(db, 'bizBilling', id)); b = s.exists() ? s.data() : null; } catch (e) { b = null; }
+      try { const s = await getDoc(doc(db, 'bizBilling', id)); b = s.exists() ? s.data() : null; } catch (e) { if (e.code !== 'permission-denied') throw e; /* rules without payments: nothing to stop */ }
       if (b && typeof b.subscriptionId === 'string' && b.status !== 'canceled') await this.cancelBilling();
       const c = await getDoc(cafeRef(id)), d = c.exists() ? c.data() : {};
       const logins = new Set([...(d.members || []), ...Object.keys(d.staff || {}), ...(d.team && d.team.uid ? [d.team.uid] : [])]);

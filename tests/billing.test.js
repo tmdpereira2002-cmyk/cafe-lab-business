@@ -43,7 +43,7 @@ function setup(opts = {}) {
   let now = T0;
   const ctx = {
     m: B.mollie('test_' + 'a'.repeat(30), fm.fetchFn),
-    store: { get: async c => (docs[c] ? JSON.parse(JSON.stringify(docs[c])) : null), set: async (c, f) => { docs[c] = { ...(docs[c] || {}), ...f }; } },
+    store: { get: async c => (docs[c] ? JSON.parse(JSON.stringify(docs[c])) : null), set: async (c, f) => { const o = docs[c] || {}; docs[c] = { ...o, ...f, ...(f.credited ? { credited: { ...o.credited, ...f.credited } } : {}) }; /* maps merge, as in Firestore */ } },
     cafes: { get: async uid => cafeDocs[uid] || null },
     vat: opts.vat ?? 21, webhookUrl: 'https://example.com/hook', returnUrl: 'https://example.com/?billing=done', now: () => now,
   };
@@ -238,4 +238,47 @@ test('a chargeback on the first payment stops the subscription it started', asyn
   await B.webhook(s.ctx, tr);
   assert.equal(s.docs.boss.status, 'past_due');
   assert.equal(s.db.subs[sid].status, 'canceled');
+});
+
+test('a refund, or an old webhook called again, never gives an extra period', async () => {
+  const s = setup();
+  await B.checkout(s.ctx, boss, { plan: 'cafe', interval: 'month' });
+  const cid = s.docs.boss.customerId, tr = Object.keys(s.db.payments)[0];
+  pay(s.db, tr, { customerId: cid }); await B.webhook(s.ctx, tr);
+  const sid = s.docs.boss.subscriptionId, until = s.docs.boss.paidUntil;
+  // anyone who knows the id can call the webhook; 40 abandoned checkouts push the payment out of the short memory
+  for (let i = 0; i < 40; i++) {
+    s.db.payments['tr_abandon' + i] = { id: 'tr_abandon' + i, status: 'expired', sequenceType: 'first', customerId: cid, metadata: { plan: 'cafe', interval: 'month' } };
+    await B.webhook(s.ctx, 'tr_abandon' + i);
+  }
+  await B.webhook(s.ctx, tr);
+  assert.equal(s.docs.boss.paidUntil, until, 'an old webhook counts once');
+  // the manager stops and gets (part of) the money back
+  await B.cancel(s.ctx, boss); s.db.idem = {};
+  for (const value of ['10.00', '35.09']) { s.db.payments[tr].amountRefunded = { currency: 'EUR', value }; await B.webhook(s.ctx, tr); }
+  assert.equal(s.docs.boss.paidUntil, until); assert.equal(s.docs.boss.status, 'canceled');
+  assert.equal(Object.values(s.db.subs).filter(x => x.status === 'active').length, 0, 'a refund after stopping never starts a new subscription');
+  // the same for a renewal
+  const t = setup();
+  await B.checkout(t.ctx, boss, { plan: 'cafe', interval: 'month' });
+  const c2 = t.docs.boss.customerId, t1 = Object.keys(t.db.payments)[0];
+  pay(t.db, t1, { customerId: c2 }); await B.webhook(t.ctx, t1);
+  const r = t.db.payments.tr_renew0009 = { id: 'tr_renew0009', status: 'paid', sequenceType: 'recurring', customerId: c2, subscriptionId: t.docs.boss.subscriptionId, amount: { currency: 'EUR', value: '35.09' } };
+  await B.webhook(t.ctx, r.id); const u2 = t.docs.boss.paidUntil;
+  r.amountRefunded = { currency: 'EUR', value: '5.00' }; await B.webhook(t.ctx, r.id);
+  assert.equal(t.docs.boss.paidUntil, u2);
+  // a chargeback that is turned back: active again, no extra month
+  r.amountChargedBack = { currency: 'EUR', value: '35.09' }; await B.webhook(t.ctx, r.id); assert.equal(t.docs.boss.status, 'past_due');
+  delete r.amountChargedBack; r.amountRefunded = { currency: 'EUR', value: '5.01' }; await B.webhook(t.ctx, r.id);
+  assert.equal(t.docs.boss.status, 'active'); assert.equal(t.docs.boss.paidUntil, u2);
+});
+
+test('a payment that arrives after the café was deleted starts no subscription', async () => {
+  const s = setup();
+  await B.checkout(s.ctx, boss, { plan: 'cafe', interval: 'month' });
+  const tr = Object.keys(s.db.payments)[0];
+  pay(s.db, tr, { customerId: s.docs.boss.customerId });
+  s.ctx.cafes.get = async () => null;
+  assert.equal((await B.webhook(s.ctx, tr)).ignored, 'cafe-gone');
+  assert.equal(Object.keys(s.db.subs).length, 0); assert.equal(s.docs.boss.lastResult, 'cafe-gone');
 });
