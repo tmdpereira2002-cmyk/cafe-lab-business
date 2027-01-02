@@ -75,6 +75,21 @@ function stub() {
     ok(r1.some(e => e[0] === 'bo' && e[1] === 'Bo' && e[2] === 18 && e[3] === '12'), "Bo's shot is kept as Bo logged it " + JSON.stringify(r1));
     ok(!r1.some(e => e[0] === 'bo' && e[2] === 99), "Ana's shot with the same time doesn't replace Bo's");
 
+    // 1b. a phone with a wrong clock (or a made-up log) can't wipe today's ticks, freeze the grind setting or tick things for next year
+    const rf = await page.evaluate(() => {
+      const cafe = S.cur, now = Date.now(), day = dayKey(), wk = isoWeek(new Date()), far = now + 400 * 864e5, farDay = dayKey(far);
+      const w = (uid, c) => ({ uid, data: JSON.stringify({ v: 1, cafes: { [cafe]: c } }) });
+      const shot = (t, d, grind) => ({ dose: 18, yield: 36, time: 28, taste: 0, grind, at: new Date(t).toISOString(), day: d, ok: true });
+      const good = w('bo', { clean: { day, t: { real1: { t: '08:00', at: now - 6e4 } } }, cleanW: { week: wk, t: { weekly1: { t: '08:00', at: now - 6e4 } } }, log: [shot(now - 6e4, day, '11')] });
+      const bad = w('ana', { clean: { day: farDay, t: { fake1: { t: '08:00', at: far } } }, cleanW: { week: '2099-W10', t: { fake2: { t: '08:00', at: far } } }, log: [shot(far, farDay, 'FUTURE'), shot(now - 12e4, farDay, '10')] });
+      const late = w('s1', { clean: { day, t: { real1: { off: true, at: far } } } });
+      window.__work([good, bad, late]);
+      const c = snapDoc().cafes[cafe], t = { day: farDay, x: { t: '', at: 1 } }, n = { day, y: { t: '', at: 1 } };
+      return { day: c.clean.day === day, real: !!c.clean.real1 && !c.clean.real1.off, week: c.cleanW.week === wk && !!c.cleanW.weekly1, grind: c.dial.lastGrind, future: c.dial.log.some(e => e.grind === 'FUTURE' || e.day === farDay), kept: c.dial.log.some(e => e.grind === '10'),
+        merge: [mTicks(t, n), mTicks(n, t)].every(x => x.day === day), order: mTicks({ day: '2026-01-02' }, { day: '2026-01-03' }).day, weeks: mTicks({ week: '2099-W1' }, { week: wk }).week === wk };
+    });
+    ok(JSON.stringify(rf) === JSON.stringify({ day: true, real: true, week: true, grind: '11', future: false, kept: true, merge: true, order: '2026-01-03', weeks: true }), "dates in the future don't touch today's ticks or the grind setting " + JSON.stringify(rf));
+
     // 2. 32 logins each send 300 fresh shots: the café stays under the limit, at most 120 shots per login
     const r2 = await page.evaluate(async () => {
       const cafe = S.cur, now = Date.now(), works = [];

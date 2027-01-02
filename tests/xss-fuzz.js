@@ -120,6 +120,29 @@ function poison(state, numbers) {
     const arrived = await page.evaluate(kind => { S.role = kind === 'owner' ? 'boss' : 'trainee'; S.section = kind === 'owner' ? 'setup' : 'account'; go();
       const t = document.body.textContent; return { meta: t.includes(kind === 'owner' ? "__hit('meta.u')" : "__hit('meta.n')"), team: kind !== 'owner' || t.includes("__hit('meta.team')"), work: WORKS.some(w => w.uid === 'other') }; }, kind);
     if (!arrived.meta || !arrived.team || !arrived.work) { failures++; console.log(`FAIL ${kind}${numbers ? ' (numbers too)' : ''}: the stub's server data never reached the app`, arrived); }
+    // the newer records (hygiene, fridges, allergens, extra coffees), with hostile names and notes, in every language:
+    // Italian and later languages put a translated text together from parts, which is a path of its own
+    if (kind === 'owner' && !numbers) {
+      const drawn = await page.evaluate(async P => {
+        await XL.load('it'); const seen = [];
+        for (const l of ['it', 'en', 'nl', 'pt']) {
+          const X = P.replace('#', 'new.' + l), now = Date.now();
+          S.lang = l; S.staff = [X, 'Bo']; S.me = X; S.cafe = X;
+          S.fridges = [{ id: 'milk', name: X, max: 7 }, { id: 'f2', name: { en: X, nl: X, pt: X, it: X }, max: 5 }];
+          S.hyg = { log: [[now - 5000, 'tmilk', X, 9, X], [now - 4000, 'tgone', X, 4, X], [now - 3000, 'habc', X, 1]], names: { habc: X, tgone: X } };
+          S.beans = [{ id: 'b2', name: X, role: 'guest', dose: 18, yield: 36 }];
+          S.menu[0].n = X; S.menu[0].al = [X, 'milk']; S.opts.milks.push({ n: X, p: 1 }); S.opts.extras.push({ n: X, p: 1, al: [X] });
+          S = fixState(JSON.parse(JSON.stringify(S)));
+          for (const role of ['boss', 'trainee']) {
+            for (const [sec] of MENUS[role]) { S.role = role; S.section = sec; go(); await new Promise(r => setTimeout(r, 15)); }
+            for (const f of [openHyg, openAlg, () => showDrink(S.menu[0].id)]) { f(); if (f === openHyg) seen.push(dlg.textContent.includes('new.' + l)); await new Promise(r => setTimeout(r, 15)); dlg.close(); }
+          }
+        }
+        return seen;
+      }, `"'><img src=x onerror="__hit('#')">`);
+      if (drawn.length !== 8 || drawn.includes(false)) { failures++; console.log('FAIL owner: the hostile hygiene record was not drawn in every language', drawn); }
+      await page.waitForTimeout(100);
+    }
     const hits = await page.evaluate(() => window.__hits);
     const errs = await page.evaluate(() => window.__err || []);
     const csp = await page.evaluate(() => window.__csp);

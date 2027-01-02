@@ -3,7 +3,7 @@
 const { test, before, after, beforeEach, describe } = require('node:test');
 const fs = require('fs'), path = require('path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, arrayUnion, arrayRemove, deleteField, serverTimestamp, setLogLevel } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, arrayUnion, arrayRemove, deleteField, serverTimestamp, setLogLevel, collectionGroup } = require('firebase/firestore');
 setLogLevel('silent'); // refused writes are expected here; don't print each one
 
 const PROJECT = 'demo-cafelab-biz';
@@ -255,5 +255,103 @@ describe('Business: bizUsers and bizAccounts', () => {
   test('the early bizAccounts collection is closed', async () => {
     await assertFails(getDoc(doc(as(ANA), 'bizAccounts', ANA)));
     await assertFails(setDoc(doc(as(ANA), 'bizAccounts', ANA), { a: 1 }));
+  });
+});
+
+// ways in that an attacker would try around the edges of the rules (audit of 1 January 2027)
+describe('Business: side doors', () => {
+  test('nobody can search the work logs of every café at once', async () => {
+    for (const db of [as(OWNER, pw(true)), as(ANA), as(STRANGER), anon()]) {
+      await assertFails(getDocs(collectionGroup(db, 'work')));
+      await assertFails(getDocs(query(collectionGroup(db, 'work'), where('v', '==', 1))));
+    }
+  });
+  test('a place the rules do not name is closed, also under your own documents', async () => {
+    for (const db of [as(OWNER, pw(true)), as(ANA)])
+      for (const p of ['anything/x', `users/${OWNER}/sub/x`, `bizCafes/${OWNER}/other/x`, `bizCafes/${OWNER}/work/${ANA}/deep/x`]) {
+        await assertFails(getDoc(doc(db, p)));
+        await assertFails(setDoc(doc(db, p), { a: 1 }));
+      }
+  });
+  test('a café opens only for a password login, whatever other way of signing in claims the same id', async () => {
+    for (const p of ['anonymous', 'custom', 'apple.com', 'google.com', 'phone']) {
+      const db = as(ANA, { email_verified: true, firebase: { sign_in_provider: p } });
+      await assertFails(getDoc(doc(db, 'bizCafes', OWNER)));
+      await assertFails(setDoc(doc(db, 'bizCafes', OWNER, 'work', ANA), work()));
+      await assertFails(getDoc(doc(db, 'bizUsers', ANA)));
+    }
+  });
+});
+
+// Found by breaking the rules one condition at a time (2 January 2027): these could be taken out without a test noticing.
+describe('Every check in the rules counts', () => {
+  const mine = { v: 1, name: 'Me', updatedAt: '2026-12-01T10:00:00Z', json: '{}' };
+  test('home app: a list with a few items is not a text, and a time has a limit', async () => {
+    const ref = doc(as('u2'), 'users', 'u2');
+    for (const bad of [{ name: ['a'] }, { json: ['a'] }, { updatedAt: ['a'] }, { updatedAt: 'x'.repeat(41) }]) await assertFails(setDoc(ref, { ...mine, ...bad }));
+    await assertSucceeds(setDoc(ref, { ...mine, updatedAt: 'x'.repeat(40) }));
+  });
+  test('café: every field has its own kind of value', async () => {
+    const ref = doc(as(OWNER), 'bizCafes', OWNER);
+    for (const bad of [{ data: ['a'] }, { by: ['a'] }, { v: '3' }, { createdAt: 'now' }, { serverAt: 5 }, { code: 12345 }]) await assertFails(updateDoc(ref, bad));
+  });
+  test('café: at most 32 people', async () => {
+    const ids = n => [OWNER, ...Array.from({ length: n - 1 }, (_, i) => 's' + i)];
+    const ref = doc(as(OWNER), 'bizCafes', OWNER);
+    await admin(db => updateDoc(doc(db, 'bizCafes', OWNER), { members: ids(33) }));
+    await assertFails(updateDoc(ref, { updatedAt: 1797000000001 }));
+    await admin(db => updateDoc(doc(db, 'bizCafes', OWNER), { members: ids(32) }));
+    await assertSucceeds(updateDoc(ref, { updatedAt: 1797000000001 }));
+  });
+  test('a new staff login needs a real username and name', async () => {
+    const ref = doc(as(OWNER), 'bizCafes', OWNER), add = e => updateDoc(ref, { members: arrayUnion('new1'), 'staff.new1': e });
+    for (const bad of ['Eva', { u: '', n: 'Eva', at: 1 }, { u: 'eva', n: '', at: 1 }, { u: ['eva'], n: 'Eva', at: 1 }, { u: 'eva', n: ['Eva'], at: 1 }, { u: 'x'.repeat(41), n: 'Eva', at: 1 }]) await assertFails(add(bad));
+    await assertSucceeds(add({ u: 'x'.repeat(40), n: 'E', at: 1 }));
+  });
+  test('the very old data field cannot be added, not by making a café either', async () => {
+    await assertFails(updateDoc(doc(as(OWNER), 'bizCafes', OWNER), { json: '{}' }));
+    const c = { owner: 'm2', members: ['m2'], staff: {}, code: 'abcd2', v: 3, createdAt: 1 };
+    const ref = doc(as('m2', pw(true)), 'bizCafes', 'm2');
+    await assertFails(setDoc(ref, { ...c, json: '{}' }));
+    await assertSucceeds(setDoc(ref, c));
+  });
+  test('a barista who leaves cannot take a colleague off the staff list, rename one, or stay on it', async () => {
+    const ref = doc(as(ANA), 'bizCafes', OWNER), out = { members: arrayRemove(ANA) };
+    await assertFails(updateDoc(ref, { ...out, ['staff.' + ANA]: deleteField(), ['staff.' + BO]: deleteField() }));
+    await assertFails(updateDoc(ref, { ...out, ['staff.' + ANA]: deleteField(), ['staff.' + BO + '.n']: 'Nobody' }));
+    await assertFails(updateDoc(ref, out));
+    await assertFails(updateDoc(ref, { ...out, ['staff.' + ANA + '.n']: 'Boss' }));
+    await assertSucceeds(updateDoc(ref, { ...out, ['staff.' + ANA]: deleteField() }));
+  });
+  test('someone on the staff list but no longer a member can write neither the café nor a work log', async () => {
+    await admin(db => updateDoc(doc(db, 'bizCafes', OWNER), { members: [OWNER, BO] }));
+    await assertFails(setDoc(doc(as(ANA), 'bizCafes', OWNER, 'work', ANA), work()));
+    await assertFails(updateDoc(doc(as(ANA), 'bizCafes', OWNER), { ['staff.' + ANA]: deleteField() }));
+  });
+  test('work log and login pointer: right kinds of values', async () => {
+    const w = doc(as(ANA), 'bizCafes', OWNER, 'work', ANA), p = doc(as(ANA), 'bizUsers', ANA);
+    for (const bad of [{ data: ['a'] }, { v: '1' }]) await assertFails(setDoc(w, work(bad)));
+    for (const cafe of ['', ['a']]) await assertFails(setDoc(p, { cafe, kind: 'staff' }));
+  });
+  test('looking up a café that does not exist: only under your own id', async () => {
+    await assertSucceeds(getDoc(doc(as('m9'), 'bizCafes', 'm9')));
+    await assertFails(getDoc(doc(as('m9'), 'bizCafes', 'm8')));
+  });
+  test('a manager cannot make a second café under another id', async () => {
+    const c = { owner: 'm2', members: ['m2'], staff: {}, code: 'abcd2', v: 3, createdAt: 1 };
+    await assertFails(setDoc(doc(as('m2', pw(true)), 'bizCafes', 'free-spot'), c));
+  });
+  test('sign-ins without a password can do nothing at all in a café, even with the right id', async () => {
+    const other = { email_verified: true, firebase: { sign_in_provider: 'anonymous' } };
+    const o = as(OWNER, other), a = as(ANA, other);
+    await assertFails(updateDoc(doc(o, 'bizCafes', OWNER), { updatedAt: 1797000000001 }));
+    await assertFails(deleteDoc(doc(o, 'bizCafes', OWNER)));
+    await assertFails(updateDoc(doc(a, 'bizCafes', OWNER), { members: arrayRemove(ANA), ['staff.' + ANA]: deleteField() }));
+    await assertFails(getDocs(collection(a, 'bizCafes', OWNER, 'work')));
+    await assertFails(setDoc(doc(a, 'bizCafes', OWNER, 'work', ANA), work()));
+    await assertFails(deleteDoc(doc(a, 'bizCafes', OWNER, 'work', ANA)));
+    await assertFails(getDoc(doc(a, 'bizUsers', ANA)));
+    await assertFails(setDoc(doc(a, 'bizUsers', ANA), { cafe: OWNER, kind: 'staff' }));
+    await assertFails(deleteDoc(doc(a, 'bizUsers', ANA)));
   });
 });
